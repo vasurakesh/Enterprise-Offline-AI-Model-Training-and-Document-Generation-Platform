@@ -13,6 +13,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 from apps.model_registry import registry
+from config.celery import app as celery
 
 from .models import SystemSample
 
@@ -46,6 +47,14 @@ def _worker():
     return OK, "Background tasks are running."
 
 
+def _document_worker():
+    # Workers answer even while they are busy with a long document.
+    names = celery.control.ping(timeout=1)
+    if any(name.startswith("documents@") for answer in names for name in answer):
+        return OK, "Uploaded documents are being processed."
+    return FAILED, "The document worker does not answer, so uploaded documents wait."
+
+
 def _ollama():
     return OK, f"Ollama {registry.client(timeout=5).version()}"
 
@@ -69,6 +78,7 @@ CHECKS = {
     "database": ("Database", _database, True),
     "redis": ("Queue and cache", _redis, True),
     "worker": ("Background worker", _worker, True),
+    "document_worker": ("Document worker", _document_worker, True),
     "ollama": ("Ollama", _ollama, True),
     "storage": ("File storage", _storage, True),
     "model_folder": ("Model export folder", _model_folder, False),

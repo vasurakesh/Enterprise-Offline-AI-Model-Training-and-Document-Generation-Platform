@@ -126,7 +126,9 @@ class DepartmentViewSet(viewsets.ModelViewSet):
                 record(self.request, "department.deleted", instance)
                 instance.delete()
         except ProtectedError as exc:
-            raise ValidationError({"detail": "Move this department's users first."}) from exc
+            raise ValidationError(
+                {"detail": "Move this department's users, documents and knowledge bases first."}
+            ) from exc
 
 
 class UserViewSet(

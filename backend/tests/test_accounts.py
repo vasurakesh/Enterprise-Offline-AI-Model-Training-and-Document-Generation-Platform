@@ -82,6 +82,10 @@ def test_role_matrix(api, ollama, role):
         "models/": "models.view",
         "model-jobs/": "models.manage",
         "models/server-files/": "models.manage",
+        "documents/": "documents.view",
+        "documents/options/": "documents.view",
+        "document-categories/": "documents.view",
+        "knowledge-bases/": "knowledge.view",
         "dashboard/": "dashboard.view",
     }.items():
         status = client.get(f"{V1}/{path}").status_code

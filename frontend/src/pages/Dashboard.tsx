@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import { useCan, useMe, useModels } from "../api/hooks";
-import type { Dashboard, SystemData, SystemSample } from "../api/types";
+import type { Dashboard, DocumentStats, SystemData, SystemSample } from "../api/types";
 import { RequestsChart, UsageChart } from "../components/charts";
 import { LoadError, PageHeader } from "../components/common";
 import { actionText, ago, bytes, number } from "../format";
@@ -51,6 +51,8 @@ export function DashboardPage() {
               </>
             )}
           </div>
+
+          {data.documents && <Documents stats={data.documents} />}
 
           {admin && <Hardware />}
 
@@ -146,6 +148,43 @@ export function DashboardPage() {
         </>
       )}
     </div>
+  );
+}
+
+function Documents({ stats }: { stats: DocumentStats }) {
+  const most = Math.max(1, ...stats.by_category.map((row) => row.count));
+  const notes = [stats.processing && `${number(stats.processing)} in progress`, stats.failed && `${number(stats.failed)} failed`].filter(Boolean);
+  return (
+    <Card size="small" title="Documents you can open" extra={<Link to="/documents">All documents</Link>}>
+      {stats.total === 0 ? (
+        <Empty description="No documents yet">
+          <Link to="/documents/upload">Upload the first ones</Link>
+        </Empty>
+      ) : (
+        <div className="split">
+          <div className="tiles" style={{ alignContent: "start" }}>
+            <Statistic title="Uploaded" value={number(stats.total)} />
+            <div>
+              <Statistic title="Processed" value={number(stats.processed)} />
+              <Typography.Text type="secondary">{notes.join(", ")}</Typography.Text>
+            </div>
+            <Statistic title="Knowledge bases" value={number(stats.knowledge_bases)} />
+            <Statistic title="Words read" value={number(stats.words)} />
+            <Statistic title="File size" value={bytes(stats.storage_bytes)} />
+          </div>
+          <Flex vertical gap={4}>
+            <Typography.Text type="secondary">By category</Typography.Text>
+            {stats.by_category.map((row) => (
+              <Link key={row.id ?? "none"} to={`/documents?category=${row.id ?? "none"}`} className="toolbar spread" style={{ color: "inherit", flexWrap: "nowrap" }}>
+                <span style={{ flex: 1 }}>{row.name ?? "Not categorized"}</span>
+                <Progress percent={(100 * row.count) / most} showInfo={false} status="normal" size="small" style={{ flex: 1, margin: 0 }} aria-hidden />
+                <span style={{ minWidth: 32, textAlign: "end" }}>{number(row.count)}</span>
+              </Link>
+            ))}
+          </Flex>
+        </div>
+      )}
+    </Card>
   );
 }
 

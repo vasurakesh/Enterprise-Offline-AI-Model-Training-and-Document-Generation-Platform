@@ -15,6 +15,7 @@ CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
+    "django.contrib.postgres",
     "django.contrib.sessions",
     "rest_framework",
     "drf_spectacular",
@@ -22,6 +23,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.audit",
     "apps.model_registry",
+    "apps.documents",
     "apps.monitoring",
 ]
 
@@ -101,10 +103,16 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Enterprise Offline AI Platform API",
-    "VERSION": "0.1.0",
+    "VERSION": "0.2.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
-    "ENUM_NAME_OVERRIDES": {"JobStatusEnum": "apps.model_registry.models.ModelJob.Status"},
+    "ENUM_NAME_OVERRIDES": {
+        "JobStatusEnum": "apps.model_registry.models.ModelJob.Status",
+        "ModelKindEnum": "apps.model_registry.models.LLMModel.Kind",
+        "KnowledgeBaseKindEnum": "apps.documents.models.KnowledgeBase.Kind",
+        "DocumentVisibilityEnum": "apps.documents.models.Visibility",
+        "DocumentStatusEnum": "apps.documents.models.DocumentVersion.Status",
+    },
 }
 
 LANGUAGE_CODE = "en-us"
@@ -115,6 +123,7 @@ USE_TZ = True
 DATA_DIR = Path(env("DATA_DIR", default="/data"))
 UPLOAD_DIR = DATA_DIR / "uploads"
 CHECKPOINT_DIR = DATA_DIR / "checkpoints"
+DOCUMENT_DIR = DATA_DIR / "documents"
 # Administrators drop large model files here instead of uploading through the browser.
 MODEL_IMPORT_DIR = Path(env("MODEL_IMPORT_DIR", default="/imports"))
 # Read-only view of Ollama's own model folder. Needed only to export weights.
@@ -123,6 +132,14 @@ MAX_UPLOAD_BYTES = env.int("MAX_UPLOAD_GB", default=200) * 1024**3
 MIN_FREE_DISK_BYTES = env.int("MIN_FREE_DISK_GB", default=5) * 1024**3
 UPLOAD_CHUNK_BYTES = 8 * 1024**2
 UPLOAD_TTL_HOURS = 24
+
+# Documents. The time and memory limits apply to reading one document.
+MAX_DOCUMENT_BYTES = env.int("MAX_DOCUMENT_MB", default=200) * 1024**2
+DOCUMENT_TIMEOUT_MINUTES = env.int("DOCUMENT_TIMEOUT_MINUTES", default=60)
+DOCUMENT_MEMORY_BYTES = env.int("DOCUMENT_MEMORY_GB", default=4) * 1024**3
+DOCUMENT_MAX_PAGES = env.int("DOCUMENT_MAX_PAGES", default=2000)
+# Tesseract language codes joined with "+", for example "eng+hin". More languages make OCR slower.
+OCR_LANGUAGES = env("OCR_LANGUAGES", default="eng")
 
 OLLAMA_BASE_URL = env("OLLAMA_BASE_URL", default="http://ollama:11434").rstrip("/")
 DEFAULT_MAX_OUTPUT_TOKENS = env.int("DEFAULT_MAX_OUTPUT_TOKENS", default=4096)
@@ -133,7 +150,10 @@ CELERY_BROKER_URL = f"{REDIS_URL}/0" if REDIS_URL else "memory://"
 CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_EAGER", default=False)
 CELERY_TIMEZONE = "UTC"
-CELERY_TASK_ROUTES = {"model_registry.import": {"queue": "models"}}
+CELERY_TASK_ROUTES = {
+    "model_registry.import": {"queue": "models"},
+    "documents.process": {"queue": "documents"},
+}
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 METRIC_INTERVAL_SECONDS = 10
@@ -148,6 +168,7 @@ CELERY_BEAT_SCHEDULE = {
     "prune-metrics": {"task": "monitoring.prune", "schedule": 3600},
     "sync-ollama": {"task": "model_registry.sync", "schedule": 60, "options": {"expires": 60}},
     "model-housekeeping": {"task": "model_registry.housekeeping", "schedule": 600},
+    "document-housekeeping": {"task": "documents.housekeeping", "schedule": 600},
 }
 
 LOGGING = {

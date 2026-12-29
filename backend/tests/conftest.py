@@ -18,6 +18,7 @@ def environment(settings, tmp_path):
     settings.DATA_DIR = tmp_path / "data"
     settings.UPLOAD_DIR = settings.DATA_DIR / "uploads"
     settings.CHECKPOINT_DIR = settings.DATA_DIR / "checkpoints"
+    settings.DOCUMENT_DIR = settings.DATA_DIR / "documents"
     settings.MODEL_IMPORT_DIR = tmp_path / "imports"
     settings.OLLAMA_MODELS_DIR = tmp_path / "ollama"
     settings.MIN_FREE_DISK_BYTES = 0

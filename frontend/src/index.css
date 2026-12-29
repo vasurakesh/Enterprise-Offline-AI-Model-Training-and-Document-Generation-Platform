@@ -65,3 +65,52 @@ body {
   padding: 16px;
   box-sizing: border-box;
 }
+.page-image {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 1px solid #8884;
+  background: #fff;
+}
+.extracted {
+  max-height: 75vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.extracted p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+.extracted figure {
+  margin: 12px 0;
+}
+.extracted figcaption {
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: pre-wrap;
+}
+.extracted img {
+  max-width: 100%;
+  max-height: 420px;
+}
+.extracted table {
+  border-collapse: collapse;
+}
+.extracted th,
+.extracted td {
+  border: 1px solid #8886;
+  padding: 4px 8px;
+  text-align: start;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+.extracted th {
+  background: #8882;
+}
+.page-mark {
+  margin: 16px 0 8px;
+  border-bottom: 1px solid #8884;
+  font-size: 12px;
+  opacity: 0.75;
+}

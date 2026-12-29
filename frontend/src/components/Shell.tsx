@@ -1,5 +1,6 @@
 import {
   AuditOutlined,
+  BookOutlined,
   BulbOutlined,
   DashboardOutlined,
   DatabaseOutlined,
@@ -22,6 +23,8 @@ import { useThemeMode } from "../theme";
 
 const PAGES: { key: string; label: string; icon: React.ReactNode; need: Capability }[] = [
   { key: "/", label: "Dashboard", icon: <DashboardOutlined />, need: "dashboard.view" },
+  { key: "/documents", label: "Documents", icon: <FileTextOutlined />, need: "documents.view" },
+  { key: "/knowledge-bases", label: "Knowledge bases", icon: <BookOutlined />, need: "knowledge.view" },
   { key: "/models", label: "Models", icon: <DatabaseOutlined />, need: "models.view" },
   { key: "/users", label: "Users", icon: <TeamOutlined />, need: "users.manage" },
   { key: "/audit", label: "Audit log", icon: <AuditOutlined />, need: "audit.view" },
@@ -29,7 +32,6 @@ const PAGES: { key: string; label: string; icon: React.ReactNode; need: Capabili
 ];
 
 const PLANNED = [
-  { label: "Documents", icon: <FileTextOutlined />, phase: 2 },
   { label: "AI chat", icon: <MessageOutlined />, phase: 3 },
   { label: "Training", icon: <ExperimentOutlined />, phase: 5 },
 ];
