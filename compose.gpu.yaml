@@ -1,0 +1,7 @@
+# Lets the worker read NVIDIA GPU load and memory for the dashboard. Needs the NVIDIA Container Toolkit.
+services:
+  worker:
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu, utility] }]

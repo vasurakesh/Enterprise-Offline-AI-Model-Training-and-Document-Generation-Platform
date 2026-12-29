@@ -1,0 +1,15 @@
+# Uses the Ollama installed on this machine. These containers need a route to the host, so unlike the
+# rest they also join a normal network.
+x-host-access: &host-access
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  networks: [internal, host-access]
+  environment:
+    OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+
+services:
+  backend: *host-access
+  worker: *host-access
+  model-worker: *host-access
+
+networks:
+  host-access: {}

@@ -1,0 +1,53 @@
+export function bytes(value: number | null | undefined): string {
+  if (!value) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const index = Math.min(units.length - 1, Math.floor(Math.log(value) / Math.log(1024)));
+  const amount = value / 1024 ** index;
+  return `${amount.toFixed(amount < 10 && index > 0 ? 1 : 0)} ${units[index]}`;
+}
+
+export const number = (value: number | null | undefined, digits = 0) =>
+  value == null ? "–" : value.toLocaleString(undefined, { maximumFractionDigits: digits });
+
+export const dateTime = (value: string | null | undefined) =>
+  value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "–";
+
+export function ago(value: string): string {
+  const seconds = Math.round((Date.now() - new Date(value).getTime()) / 1000);
+  if (seconds < 60) return "just now";
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  if (seconds < 3600) return format.format(-Math.round(seconds / 60), "minute");
+  if (seconds < 86400) return format.format(-Math.round(seconds / 3600), "hour");
+  return format.format(-Math.round(seconds / 86400), "day");
+}
+
+const ACTIONS: Record<string, string> = {
+  "auth.login": "signed in",
+  "auth.logout": "signed out",
+  "auth.login_failed": "failed to sign in",
+  "auth.password_changed": "changed their password",
+  "user.created": "created user",
+  "user.updated": "updated user",
+  "user.password_reset": "reset the password of",
+  "department.created": "created department",
+  "department.updated": "updated department",
+  "department.deleted": "deleted department",
+  "model.synced": "synced models with",
+  "model.updated": "edited",
+  "model.cloned": "cloned a model to",
+  "model.customized": "built custom model",
+  "model.activated": "activated",
+  "model.deactivated": "deactivated",
+  "model.set_default": "made default:",
+  "model.training_base_changed": "changed the training base",
+  "model.deleted": "deleted model",
+  "model.configured": "changed settings of",
+  "model.version_restored": "restored settings of",
+  "model.exported": "exported",
+  "model.import_started": "started importing",
+  "model.import_retried": "retried importing",
+  "model.imported": "imported",
+  "model.import_failed": "failed to import",
+};
+
+export const actionText = (action: string) => ACTIONS[action] ?? action;

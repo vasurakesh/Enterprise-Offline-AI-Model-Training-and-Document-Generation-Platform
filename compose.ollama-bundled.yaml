@@ -1,0 +1,21 @@
+# Runs Ollama in a container with no route to the internet.
+services:
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.26}
+    pull_policy: ${THIRD_PARTY_PULL_POLICY:-never}
+    restart: unless-stopped
+    networks: [internal]
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-0}
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-0}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+    volumes: ["${OLLAMA_MODELS_PATH:-ollama-models}:/root/.ollama/models"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: 20m, max-file: "5" }

@@ -1,0 +1,148 @@
+# The platform without Ollama. COMPOSE_FILE in .env adds one of:
+#   compose.ollama-host.yaml     use the Ollama already installed on this machine
+#   compose.ollama-bundled.yaml  run Ollama in a container
+# See docs/deployment.md.
+name: offline-ai-platform
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 20m, max-file: "5" }
+
+x-backend: &backend
+  image: offline-ai-platform/backend:${PLATFORM_VERSION:-0.1.0}
+  # Never fetch at start: every image is built or loaded beforehand.
+  pull_policy: never
+  restart: unless-stopped
+  logging: *logging
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [internal]
+  environment: &backend-env
+    SECRET_KEY: ${SECRET_KEY:?Run the init_env step first}
+    DATABASE_URL: postgres://platform:${POSTGRES_PASSWORD:?}@postgres:5432/platform
+    REDIS_URL: redis://redis:6379
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+    HTTPS_ENABLED: ${HTTPS_ENABLED:-false}
+    OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+    DEFAULT_MAX_OUTPUT_TOKENS: ${DEFAULT_MAX_OUTPUT_TOKENS:-4096}
+    MAX_UPLOAD_GB: ${MAX_UPLOAD_GB:-200}
+    MIN_FREE_DISK_GB: ${MIN_FREE_DISK_GB:-5}
+    SESSION_HOURS: ${SESSION_HOURS:-8}
+    WEB_WORKERS: ${WEB_WORKERS:-2}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  volumes:
+    - data:/data
+    - ${MODEL_IMPORT_PATH:-./imports}:/imports:ro
+    - ${OLLAMA_MODELS_PATH:-ollama-models}:/ollama-models:ro
+  depends_on:
+    setup: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
+services:
+  web:
+    image: offline-ai-platform/web:${PLATFORM_VERSION:-0.1.0}
+    pull_policy: never
+    build: { context: ., dockerfile: deploy/nginx/Dockerfile }
+    restart: unless-stopped
+    logging: *logging
+    ports: ["${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"]
+    networks: [internal, edge]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO/dev/null", "http://127.0.0.1:8080/favicon.svg"]
+      interval: 30s
+      timeout: 5s
+
+  # Applies migrations and creates the first administrator, then exits.
+  setup:
+    <<: *backend
+    build: { context: ./backend }
+    restart: "no"
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py bootstrap"]
+    environment:
+      <<: *backend-env
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  backend:
+    <<: *backend
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/v1/health/live/', headers={'Host': 'localhost'}), timeout=4)"
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+
+  # Short tasks: system readings, synchronisation, clean-up.
+  worker:
+    <<: *backend
+    command: celery -A config worker -Q celery --concurrency 2 --loglevel INFO --hostname worker@%h
+    healthcheck: &worker-health
+      test: ["CMD-SHELL", "celery -A config inspect ping -d worker@$$HOSTNAME -t 10 >/dev/null"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+
+  # Long tasks: model imports. Kept apart so that they never delay the short ones.
+  model-worker:
+    <<: *backend
+    command: celery -A config worker -Q models --concurrency ${MODEL_JOB_CONCURRENCY:-1} --loglevel INFO --hostname models@%h
+    healthcheck:
+      <<: *worker-health
+      test: ["CMD-SHELL", "celery -A config inspect ping -d models@$$HOSTNAME -t 10 >/dev/null"]
+
+  scheduler:
+    <<: *backend
+    command: celery -A config beat --loglevel INFO --schedule /tmp/schedule --pidfile=
+
+  postgres:
+    image: postgres:17-alpine
+    pull_policy: ${THIRD_PARTY_PULL_POLICY:-never}
+    restart: unless-stopped
+    logging: *logging
+    networks: [internal]
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_DB: platform
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform -h 127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    pull_policy: ${THIRD_PARTY_PULL_POLICY:-never}
+    restart: unless-stopped
+    logging: *logging
+    networks: [internal]
+    # Written to disk, so that a queued import survives a restart.
+    command: redis-server --appendonly yes --save ""
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+networks:
+  # No route to other networks or to the internet.
+  internal: { internal: true }
+  edge: {}
+
+volumes:
+  data:
+  postgres:
+  redis:
+  ollama-models:

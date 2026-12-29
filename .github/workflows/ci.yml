@@ -1,0 +1,47 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: ci }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U ci" --health-interval 5s --health-retries 10
+    env:
+      SECRET_KEY: ci
+      DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install uv && uv sync --frozen
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run python manage.py makemigrations --check
+      - run: uv run python manage.py spectacular --validate --fail-on-warn --file /tmp/openapi.yaml && diff /tmp/openapi.yaml ../docs/openapi.yaml
+      - run: uv run pytest -q
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t offline-ai-platform/backend:0.1.0 backend
+      - run: docker build -t offline-ai-platform/web:0.1.0 -f deploy/nginx/Dockerfile .
+      - run: docker run --rm --user root -v "$PWD:/out" offline-ai-platform/backend:0.1.0 python scripts/init_env.py --ollama bundled
+      - run: sudo chmod 644 .env && THIRD_PARTY_PULL_POLICY=missing docker compose up -d --wait --wait-timeout 180 web
+      - run: curl --fail http://localhost:8080/api/v1/health/live/

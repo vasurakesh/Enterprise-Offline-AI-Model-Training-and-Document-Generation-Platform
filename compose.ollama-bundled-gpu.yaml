@@ -1,0 +1,7 @@
+# Gives the bundled Ollama container the NVIDIA GPUs. Needs the NVIDIA Container Toolkit.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]

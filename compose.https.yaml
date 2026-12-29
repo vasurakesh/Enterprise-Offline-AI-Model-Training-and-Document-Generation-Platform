@@ -1,0 +1,11 @@
+# Serves HTTPS with the certificate in CERT_PATH (tls.crt and tls.key).
+services:
+  web:
+    ports: ["${HTTP_BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"]
+    volumes:
+      - ./deploy/nginx/https.conf:/etc/nginx/templates/default.conf.template:ro
+      - ${CERT_PATH:-./certs}:/certs:ro
+    environment:
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      # Replace only this name, and leave Nginx's own $variables alone.
+      NGINX_ENVSUBST_FILTER: ^HTTPS_PORT$$
