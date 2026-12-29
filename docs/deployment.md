@@ -12,7 +12,7 @@ Copy the `offline-bundle` folder to the target machine, open a terminal in it, a
 
 ```
 docker load -i images.tar
-docker run --rm --user root -v "${PWD}:/out" offline-ai-platform/backend:0.1.0 python scripts/init_env.py --ollama host
+docker run --rm --user root -v "${PWD}:/out" offline-ai-platform/backend:0.2.0 python scripts/init_env.py --ollama host
 docker compose up -d
 docker compose exec backend python manage.py healthcheck
 ```
@@ -75,26 +75,51 @@ Browser uploads work for any size up to `MAX_UPLOAD_GB` and survive short connec
 
 ## 6. Backup and restore
 
-Back up `.env`, the database, and the `data` volume (imported checkpoints). Back up Ollama's model folder too,
+Back up `.env`, the database, and the `data` volume (documents and imported checkpoints). Back up Ollama's model folder too,
 or keep model exports.
 
 ```
 docker compose exec -T postgres pg_dump -U platform -Fc -f /tmp/platform.dump platform
 docker compose cp postgres:/tmp/platform.dump platform.dump
-docker run --rm --user root -v offline-ai-platform_data:/data:ro -v "${PWD}:/out" offline-ai-platform/backend:0.1.0 tar cf /out/data.tar -C /data .
+docker run --rm --user root -v offline-ai-platform_data:/data:ro -v "${PWD}:/out" offline-ai-platform/backend:0.2.0 tar cf /out/data.tar -C /data .
 ```
 
 To restore on a new machine: install with the same `.env`, then
 
 ```
-docker compose stop web backend worker model-worker scheduler
+docker compose stop web backend worker model-worker document-worker scheduler
 docker compose cp platform.dump postgres:/tmp/platform.dump
 docker compose exec -T postgres pg_restore -U platform -d platform --clean --if-exists /tmp/platform.dump
-docker run --rm --user root -v offline-ai-platform_data:/data -v "${PWD}:/in:ro" offline-ai-platform/backend:0.1.0 tar xpf /in/data.tar -C /data
+docker run --rm --user root -v offline-ai-platform_data:/data -v "${PWD}:/in:ro" offline-ai-platform/backend:0.2.0 tar xpf /in/data.tar -C /data
 docker compose up -d
 ```
 
-## 7. Problems
+## 7. Upgrade
+
+Make a backup first (section 6). Documents, users and settings are kept, and the database is updated on start.
+
+With the source code, after `git pull`:
+
+```
+docker build -t offline-ai-platform/backend:0.2.0 backend
+docker build -t offline-ai-platform/documents:0.2.0 --target documents backend
+docker build -t offline-ai-platform/web:0.2.0 -f deploy/nginx/Dockerfile .
+docker compose up -d
+```
+
+Offline: copy the new `offline-bundle` over the old folder, keep your `.env`, and run `docker load -i images.tar` and
+`docker compose up -d`. If `.env` sets `PLATFORM_VERSION`, change it to 0.2.0.
+
+## 8. Documents
+
+- **Languages for text recognition.** English is used by default and Hindi is installed too: set
+  `OCR_LANGUAGES=eng+hin` in `.env`. For others, build the documents image with
+  `--build-arg OCR_PACKAGES="tesseract-ocr-eng tesseract-ocr-fra"`.
+- **Speed.** Two documents are read at a time. A scanned page takes one to a few seconds of one processor core. With more
+  cores, raise `DOCUMENT_JOB_CONCURRENCY`. Allow `DOCUMENT_MEMORY_GB` of memory for each.
+- **Limits.** `MAX_DOCUMENT_MB`, `DOCUMENT_TIMEOUT_MINUTES` and `DOCUMENT_MAX_PAGES` are explained in `.env.example`.
+
+## 9. Problems
 
 | Symptom | What to do |
 |---|---|
@@ -102,4 +127,5 @@ docker compose up -d
 | "Bad Request (400)" on every page | Add the name you typed to `ALLOWED_HOSTS` and run `docker compose up -d` |
 | Export with weights is greyed out | Set `OLLAMA_MODELS_PATH` |
 | Administrator is locked out | Wait 15 minutes, or run `docker compose exec backend python manage.py changepassword admin` |
-| Anything else | `docker compose logs --tail 100 backend worker model-worker` |
+| Documents stay at "Waiting" | `docker compose ps document-worker`, then `docker compose logs document-worker` |
+| Anything else | `docker compose logs --tail 100 backend worker model-worker document-worker` |

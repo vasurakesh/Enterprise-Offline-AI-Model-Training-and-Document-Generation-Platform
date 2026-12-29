@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Enterprise Offline AI Platform API
-  version: 0.1.0
+  version: 0.2.0
 paths:
   /api/v1/audit-log/:
     get:
@@ -264,6 +264,747 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/document-categories/:
+    get:
+      operationId: document_categories_list
+      tags:
+      - document-categories
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+          description: ''
+    post:
+      operationId: document_categories_create
+      tags:
+      - document-categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+  /api/v1/document-categories/{id}/:
+    get:
+      operationId: document_categories_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document category.
+        required: true
+      tags:
+      - document-categories
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    put:
+      operationId: document_categories_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document category.
+        required: true
+      tags:
+      - document-categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    patch:
+      operationId: document_categories_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document category.
+        required: true
+      tags:
+      - document-categories
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCategoryRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: ''
+    delete:
+      operationId: document_categories_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document category.
+        required: true
+      tags:
+      - document-categories
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/document-uploads/:
+    post:
+      operationId: document_uploads_create
+      description: 'Resumable uploads for documents: create one, send chunks in order,
+        then name it in a document.'
+      tags:
+      - document-uploads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUpload'
+          description: ''
+  /api/v1/document-uploads/{id}/:
+    get:
+      operationId: document_uploads_retrieve
+      description: 'Resumable uploads for documents: create one, send chunks in order,
+        then name it in a document.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this upload.
+        required: true
+      tags:
+      - document-uploads
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUpload'
+          description: ''
+  /api/v1/document-uploads/{id}/chunk/:
+    put:
+      operationId: document_uploads_chunk_update
+      description: Appends a chunk. Answers 409 with the expected offset when the
+        offset is wrong.
+      parameters:
+      - in: header
+        name: Upload-Offset
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this upload.
+        required: true
+      tags:
+      - document-uploads
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Upload'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Upload'
+          description: ''
+  /api/v1/documents/:
+    get:
+      operationId: documents_list
+      description: Turns service errors into API answers.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^(\d+|none)$
+      - in: query
+        name: department
+        schema:
+          type: integer
+      - in: query
+        name: knowledge_base
+        schema:
+          type: integer
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: not_in_knowledge_base
+        schema:
+          type: integer
+      - in: query
+        name: ordering
+        schema:
+          enum:
+          - newest
+          - oldest
+          - title
+          - date
+          type: string
+          default: newest
+          minLength: 1
+        description: |-
+          * `newest` - newest
+          * `oldest` - oldest
+          * `title` - title
+          * `date` - date
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      - in: query
+        name: status
+        schema:
+          enum:
+          - queued
+          - processing
+          - ready
+          - failed
+          - busy
+          type: string
+          minLength: 1
+        description: |-
+          * `queued` - queued
+          * `processing` - processing
+          * `ready` - ready
+          * `failed` - failed
+          * `busy` - busy
+      - in: query
+        name: tag
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 40
+      - in: query
+        name: type
+        schema:
+          enum:
+          - data
+          - document
+          - image
+          - presentation
+          - spreadsheet
+          - web
+          type: string
+          minLength: 1
+        description: |-
+          * `data` - data
+          * `document` - document
+          * `image` - image
+          * `presentation` - presentation
+          * `spreadsheet` - spreadsheet
+          * `web` - web
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentListList'
+          description: ''
+    post:
+      operationId: documents_create
+      description: Answers 409 with `duplicate` when the same file is already in the
+        repository.
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/documents/{id}/:
+    get:
+      operationId: documents_retrieve
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+    patch:
+      operationId: documents_partial_update
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDocumentRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+    delete:
+      operationId: documents_destroy
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/documents/{id}/reprocess/:
+    post:
+      operationId: documents_reprocess_create
+      description: 'Reads the latest version again: after a failure, or with `force_ocr`
+        for a bad text layer.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReprocessRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+  /api/v1/documents/{id}/versions/:
+    get:
+      operationId: documents_versions_list
+      description: Newest first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Version'
+          description: ''
+    post:
+      operationId: documents_versions_create
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewVersionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+          description: ''
+  /api/v1/documents/{id}/versions/{number}/blocks/:
+    get:
+      operationId: documents_versions_blocks_list
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      - in: query
+        name: in_page
+        schema:
+          type: integer
+        description: Only this page, slide or sheet.
+      - in: path
+        name: number
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Only blocks that contain this text.
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBlockList'
+          description: ''
+  /api/v1/documents/{id}/versions/{number}/file/:
+    get:
+      operationId: documents_versions_file_retrieve
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      - in: path
+        name: number
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/documents/{id}/versions/{number}/images/{name}/:
+    get:
+      operationId: documents_versions_images_retrieve
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      - in: path
+        name: name
+        schema:
+          type: string
+          pattern: ^\d{4}\.png$
+        required: true
+      - in: path
+        name: number
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/documents/{id}/versions/{number}/make-current/:
+    post:
+      operationId: documents_versions_make_current_create
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      - in: path
+        name: number
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+  /api/v1/documents/{id}/versions/{number}/outline/:
+    get:
+      operationId: documents_versions_outline_list
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      - in: path
+        name: number
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Outline'
+          description: ''
+  /api/v1/documents/{id}/versions/{number}/pages/{page}/:
+    get:
+      operationId: documents_versions_pages_retrieve
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this document.
+        required: true
+      - in: path
+        name: number
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: page
+        schema:
+          type: string
+          pattern: ^\d{1,6}$
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/documents/bulk/:
+    post:
+      operationId: documents_bulk_create
+      description: Skips documents the user may not change, and counts them.
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkResult'
+          description: ''
+  /api/v1/documents/options/:
+    get:
+      operationId: documents_options_retrieve
+      description: Choices for the upload and edit forms.
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/health/:
     get:
       operationId: health_retrieve
@@ -278,6 +1019,164 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/knowledge-bases/:
+    get:
+      operationId: knowledge_bases_list
+      description: Turns service errors into API answers.
+      tags:
+      - knowledge-bases
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KnowledgeBase'
+          description: ''
+    post:
+      operationId: knowledge_bases_create
+      description: Turns service errors into API answers.
+      tags:
+      - knowledge-bases
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeBaseRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+          description: ''
+  /api/v1/knowledge-bases/{id}/:
+    get:
+      operationId: knowledge_bases_retrieve
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this knowledge base.
+        required: true
+      tags:
+      - knowledge-bases
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+          description: ''
+    patch:
+      operationId: knowledge_bases_partial_update
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this knowledge base.
+        required: true
+      tags:
+      - knowledge-bases
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedKnowledgeBaseRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+          description: ''
+    delete:
+      operationId: knowledge_bases_destroy
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this knowledge base.
+        required: true
+      tags:
+      - knowledge-bases
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/knowledge-bases/{id}/add/:
+    post:
+      operationId: knowledge_bases_add_create
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this knowledge base.
+        required: true
+      tags:
+      - knowledge-bases
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeBaseDocumentsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+          description: ''
+  /api/v1/knowledge-bases/{id}/remove/:
+    post:
+      operationId: knowledge_bases_remove_create
+      description: Turns service errors into API answers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this knowledge base.
+        required: true
+      tags:
+      - knowledge-bases
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeBaseDocumentsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
           description: ''
   /api/v1/model-jobs/:
     get:
@@ -1034,6 +1933,18 @@ paths:
           description: No response body
 components:
   schemas:
+    ActionEnum:
+      enum:
+      - category
+      - tag
+      - reprocess
+      - delete
+      type: string
+      description: |-
+        * `category` - category
+        * `tag` - tag
+        * `reprocess` - reprocess
+        * `delete` - delete
     AuditLog:
       type: object
       properties:
@@ -1068,6 +1979,133 @@ components:
       - actor_name
       - created_at
       - id
+    Block:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        kind:
+          type: string
+          maxLength: 12
+        level:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        marker:
+          type: string
+          maxLength: 40
+        text:
+          type: string
+        page:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        section:
+          type: array
+          items:
+            type: string
+        table:
+          nullable: true
+        image:
+          type: string
+          maxLength: 20
+        ocr:
+          type: boolean
+      required:
+      - kind
+      - position
+    BulkRequest:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            type: integer
+          maxItems: 500
+          minItems: 1
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        category:
+          type: integer
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+          maxItems: 30
+      required:
+      - action
+      - documents
+    BulkResult:
+      type: object
+      properties:
+        changed:
+          type: integer
+        skipped:
+          type: integer
+      required:
+      - changed
+      - skipped
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        slug:
+          type: string
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 300
+        phrases:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+        document_count:
+          type: integer
+          readOnly: true
+          default: 0
+      required:
+      - document_count
+      - id
+      - name
+      - slug
+    CategoryRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 300
+        phrases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+      required:
+      - name
+      - slug
     ChangePasswordRequest:
       type: object
       properties:
@@ -1165,6 +2203,302 @@ components:
       required:
       - code
       - name
+    Document:
+      type: object
+      description: Checks where the user may put something.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 300
+        reference:
+          type: string
+          maxLength: 120
+        author:
+          type: string
+          maxLength: 200
+        document_date:
+          type: string
+          format: date
+          nullable: true
+        category:
+          type: integer
+          nullable: true
+        category_name:
+          type: string
+          readOnly: true
+        category_confidence:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 30
+        source_path:
+          type: string
+          readOnly: true
+        owner:
+          type: string
+          readOnly: true
+        department:
+          type: integer
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+        visibility:
+          $ref: '#/components/schemas/DocumentVisibilityEnum'
+        latest:
+          allOf:
+          - $ref: '#/components/schemas/VersionSummary'
+          readOnly: true
+        current:
+          type: integer
+          readOnly: true
+        can_edit:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        description:
+          type: string
+          maxLength: 2000
+        category_evidence:
+          readOnly: true
+        manual_fields:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+          readOnly: true
+        shared_departments:
+          type: array
+          items:
+            type: integer
+        shared_department_names:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        knowledge_bases:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+      required:
+      - can_edit
+      - category_confidence
+      - category_evidence
+      - category_name
+      - created_at
+      - current
+      - department_name
+      - id
+      - knowledge_bases
+      - latest
+      - manual_fields
+      - owner
+      - shared_department_names
+      - source_path
+      - title
+      - updated_at
+      - visibility
+    DocumentCreateRequest:
+      type: object
+      description: Checks where the user may put something.
+      properties:
+        upload:
+          type: string
+          format: uuid
+        allow_duplicate:
+          type: boolean
+          default: false
+        title:
+          type: string
+          maxLength: 300
+        description:
+          type: string
+          maxLength: 2000
+        category:
+          type: integer
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+          maxItems: 30
+        source_path:
+          type: string
+          maxLength: 1000
+        department:
+          type: integer
+          nullable: true
+        visibility:
+          $ref: '#/components/schemas/DocumentVisibilityEnum'
+        shared_departments:
+          type: array
+          items:
+            type: integer
+        knowledge_bases:
+          type: array
+          items:
+            type: integer
+      required:
+      - upload
+      - visibility
+    DocumentList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 300
+        reference:
+          type: string
+          maxLength: 120
+        author:
+          type: string
+          maxLength: 200
+        document_date:
+          type: string
+          format: date
+          nullable: true
+        category:
+          type: integer
+          nullable: true
+        category_name:
+          type: string
+          readOnly: true
+        category_confidence:
+          type: number
+          format: double
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+        source_path:
+          type: string
+          maxLength: 1000
+        owner:
+          type: string
+          readOnly: true
+        department:
+          type: integer
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+        visibility:
+          $ref: '#/components/schemas/DocumentVisibilityEnum'
+        latest:
+          allOf:
+          - $ref: '#/components/schemas/VersionSummary'
+          readOnly: true
+        current:
+          type: integer
+          readOnly: true
+        can_edit:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - can_edit
+      - category_name
+      - created_at
+      - current
+      - department_name
+      - id
+      - latest
+      - owner
+      - title
+      - updated_at
+      - visibility
+    DocumentStatusEnum:
+      enum:
+      - queued
+      - processing
+      - ready
+      - failed
+      type: string
+      description: |-
+        * `queued` - Queued
+        * `processing` - Processing
+        * `ready` - Ready
+        * `failed` - Failed
+    DocumentUpload:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        filename:
+          type: string
+          maxLength: 255
+        size:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+        received:
+          type: integer
+          readOnly: true
+      required:
+      - filename
+      - id
+      - received
+      - size
+    DocumentUploadRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        size:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+      required:
+      - filename
+      - size
+    DocumentVisibilityEnum:
+      enum:
+      - private
+      - department
+      - organization
+      type: string
+      description: |-
+        * `private` - Only the owner
+        * `department` - Department
+        * `organization` - Whole organization
     FlagRequest:
       type: object
       properties:
@@ -1207,16 +2541,120 @@ components:
         * `running` - Running
         * `succeeded` - Succeeded
         * `failed` - Failed
-    KindEnum:
+    KnowledgeBase:
+      type: object
+      description: Checks where the user may put something.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        kind:
+          $ref: '#/components/schemas/KnowledgeBaseKindEnum'
+        department:
+          type: integer
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+        visibility:
+          $ref: '#/components/schemas/KnowledgeBaseVisibilityEnum'
+        shared_departments:
+          type: array
+          items:
+            type: integer
+        document_count:
+          type: integer
+          readOnly: true
+          default: 0
+        ready_count:
+          type: integer
+          readOnly: true
+          default: 0
+        can_edit:
+          type: boolean
+          readOnly: true
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - can_edit
+      - created_at
+      - created_by
+      - department_name
+      - document_count
+      - id
+      - name
+      - ready_count
+      - updated_at
+    KnowledgeBaseDocumentsRequest:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            type: integer
+          maxItems: 500
+          minItems: 1
+      required:
+      - documents
+    KnowledgeBaseKindEnum:
       enum:
-      - runtime
-      - checkpoint
-      - adapter
+      - department
+      - project
+      - category
+      - domain
       type: string
       description: |-
-        * `runtime` - Ollama model
-        * `checkpoint` - Training checkpoint
-        * `adapter` - LoRA adapter
+        * `department` - Department
+        * `project` - Project
+        * `category` - Document category
+        * `domain` - Subject area
+    KnowledgeBaseRequest:
+      type: object
+      description: Checks where the user may put something.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        kind:
+          $ref: '#/components/schemas/KnowledgeBaseKindEnum'
+        department:
+          type: integer
+          nullable: true
+        visibility:
+          $ref: '#/components/schemas/KnowledgeBaseVisibilityEnum'
+        shared_departments:
+          type: array
+          items:
+            type: integer
+      required:
+      - name
+    KnowledgeBaseVisibilityEnum:
+      enum:
+      - department
+      - organization
+      type: string
+      description: |-
+        * `department` - Department
+        * `organization` - Whole organization
     LoginRequest:
       type: object
       properties:
@@ -1314,7 +2752,7 @@ components:
           maxLength: 2000
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/ModelKindEnum'
           readOnly: true
         origin:
           allOf:
@@ -1474,6 +2912,16 @@ components:
       - created_by
       - id
       - name
+    ModelKindEnum:
+      enum:
+      - runtime
+      - checkpoint
+      - adapter
+      type: string
+      description: |-
+        * `runtime` - Ollama model
+        * `checkpoint` - Training checkpoint
+        * `adapter` - LoRA adapter
     ModelList:
       type: object
       properties:
@@ -1488,7 +2936,7 @@ components:
           maxLength: 2000
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/ModelKindEnum'
           readOnly: true
         origin:
           allOf:
@@ -1614,6 +3062,18 @@ components:
         note:
           type: string
           maxLength: 300
+    NewVersionRequest:
+      type: object
+      properties:
+        upload:
+          type: string
+          format: uuid
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+      required:
+      - upload
     OriginEnum:
       enum:
       - discovered
@@ -1628,6 +3088,30 @@ components:
         * `cloned` - Cloned
         * `customized` - Customized
         * `fine_tuned` - Fine-tuned
+    Outline:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        level:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        marker:
+          type: string
+          maxLength: 40
+        text:
+          type: string
+        page:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+      required:
+      - position
     PaginatedAuditLogList:
       type: object
       required:
@@ -1651,6 +3135,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditLog'
+    PaginatedBlockList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Block'
+    PaginatedDocumentListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentList'
     PaginatedModelJobList:
       type: object
       required:
@@ -1697,6 +3227,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/User'
+    PatchedCategoryRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 300
+        phrases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
     PatchedDepartmentRequest:
       type: object
       properties:
@@ -1712,6 +3263,68 @@ components:
         description:
           type: string
           maxLength: 300
+    PatchedDocumentRequest:
+      type: object
+      description: Checks where the user may put something.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        reference:
+          type: string
+          maxLength: 120
+        author:
+          type: string
+          maxLength: 200
+        document_date:
+          type: string
+          format: date
+          nullable: true
+        category:
+          type: integer
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+          maxItems: 30
+        department:
+          type: integer
+          nullable: true
+        visibility:
+          $ref: '#/components/schemas/DocumentVisibilityEnum'
+        description:
+          type: string
+          maxLength: 2000
+        shared_departments:
+          type: array
+          items:
+            type: integer
+    PatchedKnowledgeBaseRequest:
+      type: object
+      description: Checks where the user may put something.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        kind:
+          $ref: '#/components/schemas/KnowledgeBaseKindEnum'
+        department:
+          type: integer
+          nullable: true
+        visibility:
+          $ref: '#/components/schemas/KnowledgeBaseVisibilityEnum'
+        shared_departments:
+          type: array
+          items:
+            type: integer
     PatchedModelDetailRequest:
       type: object
       properties:
@@ -1754,6 +3367,12 @@ components:
           title: Active
           description: Designates whether this user should be treated as active. Unselect
             this instead of deleting accounts.
+    ReprocessRequest:
+      type: object
+      properties:
+        force_ocr:
+          type: boolean
+          default: false
     ResetPasswordRequest:
       type: object
       properties:
@@ -2044,6 +3663,167 @@ components:
       required:
       - role
       - username
+    Version:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        number:
+          type: integer
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        filename:
+          type: string
+          readOnly: true
+        format:
+          type: string
+          readOnly: true
+        format_label:
+          type: string
+          readOnly: true
+        size_bytes:
+          type: integer
+          readOnly: true
+        sha256:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DocumentStatusEnum'
+          readOnly: true
+        step:
+          type: string
+          readOnly: true
+        progress:
+          type: integer
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+        warnings:
+          readOnly: true
+        page_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        page_kind:
+          type: string
+          readOnly: true
+        preview_count:
+          type: integer
+          readOnly: true
+        ocr_pages:
+          type: integer
+          readOnly: true
+        ocr_confidence:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        word_count:
+          type: integer
+          readOnly: true
+        headers:
+          readOnly: true
+        footers:
+          readOnly: true
+        metadata:
+          readOnly: true
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        processed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - created_by
+      - error
+      - filename
+      - footers
+      - format
+      - format_label
+      - headers
+      - id
+      - metadata
+      - note
+      - number
+      - ocr_confidence
+      - ocr_pages
+      - page_count
+      - page_kind
+      - preview_count
+      - processed_at
+      - progress
+      - sha256
+      - size_bytes
+      - status
+      - step
+      - warnings
+      - word_count
+    VersionSummary:
+      type: object
+      properties:
+        number:
+          type: integer
+          readOnly: true
+        filename:
+          type: string
+          readOnly: true
+        format:
+          type: string
+          readOnly: true
+        format_label:
+          type: string
+          readOnly: true
+        size_bytes:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DocumentStatusEnum'
+          readOnly: true
+        step:
+          type: string
+          readOnly: true
+        progress:
+          type: integer
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+        page_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        page_kind:
+          type: string
+          readOnly: true
+        ocr_pages:
+          type: integer
+          readOnly: true
+      required:
+      - error
+      - filename
+      - format
+      - format_label
+      - number
+      - ocr_pages
+      - page_count
+      - page_kind
+      - progress
+      - size_bytes
+      - status
+      - step
   securitySchemes:
     cookieAuth:
       type: apiKey

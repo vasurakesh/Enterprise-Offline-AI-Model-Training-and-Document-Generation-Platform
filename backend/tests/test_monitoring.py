@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.model_registry.models import InferenceRecord, LLMModel
-from apps.monitoring import hardware, tasks
+from apps.monitoring import hardware, health, tasks
 from apps.monitoring.consumers import EventsConsumer
 from apps.monitoring.events import disconnect_user, publish
 from apps.monitoring.models import SystemSample
@@ -53,10 +53,17 @@ def test_dashboard_scopes_numbers_to_the_role(api):
     filtered = admin.get(f"{V1}/dashboard/", {"model": second.pk}).data
     assert filtered["inference"]["totals"]["requests"] == 1
     assert admin.get(f"{V1}/dashboard/", {"range": "9y"}).status_code == 400
-    assert set(api("user").get(f"{V1}/dashboard/").data) == {"default_model", "activity", "planned"}
+    assert set(api("user").get(f"{V1}/dashboard/").data) == {
+        "default_model",
+        "activity",
+        "planned",
+        "documents",
+    }
 
 
-def test_health_reports_each_service(api, ollama, capsys):
+def test_health_reports_each_service(api, ollama, capsys, monkeypatch):
+    workers = [{"documents@abc": {"ok": "pong"}}]
+    monkeypatch.setattr(health.celery.control, "ping", lambda timeout: workers)
     tasks.sample_system()
     report = api("ai_admin").get(f"{V1}/health/")
     assert report.status_code == 200, report.data
@@ -64,6 +71,10 @@ def test_health_reports_each_service(api, ollama, capsys):
     report = api("ai_admin").get(f"{V1}/health/")
     assert report.status_code == 503
     assert [c["key"] for c in report.data["checks"] if c["state"] == "failed"] == ["ollama"]
+    ollama.down = False
+    workers.clear()
+    report = api("ai_admin").get(f"{V1}/health/")
+    assert [c["key"] for c in report.data["checks"] if c["state"] == "failed"] == ["document_worker"]
     with pytest.raises(SystemExit):
         call_command("healthcheck")
     assert "FAILED" in capsys.readouterr().out

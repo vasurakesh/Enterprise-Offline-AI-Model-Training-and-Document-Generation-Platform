@@ -13,7 +13,7 @@ case "${1:-}" in
   *) echo "Unknown option: $1" >&2; exit 2 ;;
 esac
 
-export PLATFORM_VERSION="${PLATFORM_VERSION:-0.1.0}"
+export PLATFORM_VERSION="${PLATFORM_VERSION:-0.2.0}"
 ollama_version="${OLLAMA_VERSION:-0.40.26}"
 out=offline-bundle
 if [ -e "$out" ]; then
@@ -27,11 +27,13 @@ build_args=()
 [ -n "${HTTPS_PROXY:-}" ] && build_args+=(--build-arg "HTTPS_PROXY=$HTTPS_PROXY")
 
 backend="offline-ai-platform/backend:$PLATFORM_VERSION"
+documents="offline-ai-platform/documents:$PLATFORM_VERSION"
 web="offline-ai-platform/web:$PLATFORM_VERSION"
 docker build "${build_args[@]}" -t "$backend" backend
+docker build "${build_args[@]}" -t "$documents" --target documents backend
 docker build "${build_args[@]}" -t "$web" -f deploy/nginx/Dockerfile .
 
-images=("$backend" "$web")
+images=("$backend" "$documents" "$web")
 for image in postgres:17-alpine redis:8-alpine; do
   docker pull "$image"
   images+=("$image")

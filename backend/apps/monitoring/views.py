@@ -6,6 +6,8 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.documents.stats import document_stats
+
 from . import dashboard
 from .health import run_checks
 from .models import SystemSample
@@ -45,6 +47,8 @@ class DashboardView(APIView):
             "activity": dashboard.recent_activity(request.user),
             "planned": dashboard.PLANNED,
         }
+        if request.user.can("documents.view"):
+            data["documents"] = document_stats(request.user)
         # Platform-wide usage is for administrators.
         if request.user.can("system.view"):
             data |= {

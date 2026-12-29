@@ -20,6 +20,12 @@ export type Capability =
   | "models.manage"
   | "models.delete"
   | "models.export"
+  | "documents.view"
+  | "documents.upload"
+  | "documents.manage"
+  | "documents.manage_all"
+  | "knowledge.view"
+  | "knowledge.manage"
   | "users.manage"
   | "audit.view"
   | "system.view";
@@ -138,6 +144,130 @@ export interface ServerFile {
   size: number;
 }
 
+export type DocumentStatus = "queued" | "processing" | "ready" | "failed";
+export type Visibility = "private" | "department" | "organization";
+
+export interface VersionSummary {
+  number: number;
+  filename: string;
+  format: string;
+  format_label: string;
+  size_bytes: number;
+  status: DocumentStatus;
+  step: string;
+  progress: number;
+  error: string;
+  page_count: number | null;
+  page_kind: "page" | "slide" | "sheet" | "";
+  ocr_pages: number;
+}
+
+export interface DocumentVersion extends VersionSummary {
+  id: number;
+  note: string;
+  sha256: string;
+  warnings: string[];
+  preview_count: number;
+  ocr_confidence: number | null;
+  word_count: number;
+  headers: string[];
+  footers: string[];
+  metadata: Record<string, string>;
+  created_by: string;
+  created_at: string;
+  processed_at: string | null;
+}
+
+export interface DocumentRow {
+  id: number;
+  title: string;
+  reference: string;
+  author: string;
+  document_date: string | null;
+  category: number | null;
+  category_name: string | null;
+  category_confidence: number | null;
+  tags: string[];
+  source_path: string;
+  owner: string;
+  department: number | null;
+  department_name: string | null;
+  visibility: Visibility;
+  latest: VersionSummary | null;
+  current: number | null;
+  can_edit: boolean;
+  created_at: string;
+}
+
+export interface DocumentDetail extends DocumentRow {
+  description: string;
+  category_evidence: string[];
+  shared_departments: number[];
+  shared_department_names: string[];
+  knowledge_bases: { id: number; name: string }[];
+}
+
+export interface Block {
+  position: number;
+  kind: "heading" | "paragraph" | "list_item" | "table" | "image" | "note";
+  level: number | null;
+  marker: string;
+  text: string;
+  page: number | null;
+  section: string[];
+  table: { header: string[]; rows: string[][]; sheet: string; range: string; formulas: Record<string, string> } | null;
+  image: string;
+  ocr: boolean;
+}
+
+export type OutlineItem = Pick<Block, "position" | "level" | "marker" | "text" | "page">;
+
+export interface DocumentCategory {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  phrases: string[];
+  document_count: number;
+}
+
+export interface KnowledgeBase {
+  id: number;
+  name: string;
+  description: string;
+  kind: "department" | "project" | "category" | "domain";
+  department: number | null;
+  department_name: string | null;
+  visibility: Visibility;
+  shared_departments: number[];
+  document_count: number;
+  ready_count: number;
+  can_edit: boolean;
+  created_by: string;
+  updated_at: string;
+}
+
+export interface DocumentOptions {
+  departments: { id: number; name: string }[];
+  own_departments: number[];
+  visibilities: Visibility[];
+  can_share: boolean;
+  knowledge_bases: { id: number; name: string }[];
+  extensions: string[];
+  max_bytes: number;
+}
+
+export interface DocumentStats {
+  total: number;
+  processed: number;
+  processing: number;
+  failed: number;
+  words: number;
+  storage_bytes: number;
+  knowledge_bases: number;
+  by_category: { id: number | null; name: string | null; count: number }[];
+}
+
 export interface HealthReport {
   healthy: boolean;
   checks: {
@@ -180,6 +310,7 @@ export interface Dashboard {
   default_model: { id: number; name: string; version: number | null } | null;
   activity: { id: number; time: string; actor: string | null; action: string; target: string }[];
   planned: { key: string; label: string; phase: number }[];
+  documents?: DocumentStats;
   // Only administrators receive the rest.
   models?: {
     installed: number;

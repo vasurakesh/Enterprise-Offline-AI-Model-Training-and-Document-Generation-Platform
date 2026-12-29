@@ -288,15 +288,20 @@ class UploadViewSet(TranslateErrors, viewsets.GenericViewSet):
     queryset = Upload.objects.all()
     serializer_class = UploadSerializer
 
+    @property
+    def max_bytes(self):
+        return settings.MAX_UPLOAD_BYTES
+
     def get_queryset(self):
         return super().get_queryset().filter(user=self.request.user)
 
     def create(self, request):
-        form = UploadSerializer(data=request.data)
+        form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
         size = form.validated_data["size"]
-        if size > settings.MAX_UPLOAD_BYTES:
-            raise registry.ModelOperationError("The file is larger than the upload limit.")
+        if size > self.max_bytes:
+            limit = self.max_bytes // 1024**2
+            raise registry.ModelOperationError(f"The file is larger than the upload limit of {limit:,} MB.")
         settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
         if shutil.disk_usage(settings.UPLOAD_DIR).free < size + settings.MIN_FREE_DISK_BYTES:
             raise registry.ModelOperationError("There is not enough free disk space.")

@@ -5,10 +5,16 @@ import { useCan, useMe } from "./api/hooks";
 import type { Capability } from "./api/types";
 import { Shell } from "./components/Shell";
 import { AuditPage } from "./pages/Audit";
+import { CategoriesPage } from "./pages/Categories";
 import { ComparePage } from "./pages/Compare";
 import { DashboardPage } from "./pages/Dashboard";
+import { DocumentPage } from "./pages/Document";
+import { DocumentsPage } from "./pages/Documents";
+import { DocumentUploadPage } from "./pages/DocumentUpload";
 import { HealthPage } from "./pages/Health";
 import { ImportPage } from "./pages/Import";
+import { KnowledgeBasePage } from "./pages/KnowledgeBase";
+import { KnowledgeBasesPage } from "./pages/KnowledgeBases";
 import { LoginPage } from "./pages/Login";
 import { ModelPage } from "./pages/Model";
 import { ModelsPage } from "./pages/Models";
@@ -47,6 +53,12 @@ export function App() {
         <Route path="models/import" element={<Guard need="models.manage"><ImportPage /></Guard>} />
         <Route path="models/compare" element={<ComparePage />} />
         <Route path="models/:id" element={<ModelPage />} />
+        <Route path="documents" element={<Guard need="documents.view"><DocumentsPage /></Guard>} />
+        <Route path="documents/upload" element={<Guard need="documents.upload"><DocumentUploadPage /></Guard>} />
+        <Route path="documents/categories" element={<Guard need="documents.manage_all"><CategoriesPage /></Guard>} />
+        <Route path="documents/:id" element={<Guard need="documents.view"><DocumentPage /></Guard>} />
+        <Route path="knowledge-bases" element={<Guard need="knowledge.view"><KnowledgeBasesPage /></Guard>} />
+        <Route path="knowledge-bases/:id" element={<Guard need="knowledge.view"><KnowledgeBasePage /></Guard>} />
         <Route path="users" element={<Guard need="users.manage"><UsersPage /></Guard>} />
         <Route path="audit" element={<Guard need="audit.view"><AuditPage /></Guard>} />
         <Route path="health" element={<Guard need="system.view"><HealthPage /></Guard>} />

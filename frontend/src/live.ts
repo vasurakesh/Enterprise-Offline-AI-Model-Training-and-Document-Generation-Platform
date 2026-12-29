@@ -1,11 +1,35 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import type { ModelJob, SystemData, SystemSample } from "./api/types";
+import type { DocumentRow, DocumentStatus, ModelJob, Page, SystemData, SystemSample } from "./api/types";
+
+interface DocumentProgress {
+  id: number;
+  version: number;
+  status: DocumentStatus;
+  step: string;
+  progress: number;
+}
 
 type LiveEvent =
+  | { type: "document"; data: DocumentProgress }
   | { type: "system_sample"; data: SystemSample }
   | { type: "model_job"; data: ModelJob }
   | { type: "models_changed" };
+
+let refresh: ReturnType<typeof setTimeout> | undefined;
+
+function applyDocument(client: QueryClient, { id, version, ...change }: DocumentProgress) {
+  const update = <T extends DocumentRow>(row: T): T =>
+    row.id === id && row.latest?.number === version ? { ...row, latest: { ...row.latest, ...change } } : row;
+  client.setQueriesData<Page<DocumentRow>>({ queryKey: ["documents"] }, (old) => old && { ...old, results: old.results.map(update) });
+  client.setQueryData<DocumentRow>(["document", id], (old) => old && update(old));
+  if (change.status !== "ready" && change.status !== "failed") return;
+  // Many documents can finish together, so the lists are loaded again at most once a second.
+  refresh ??= setTimeout(() => {
+    refresh = undefined;
+    for (const key of ["documents", "document", "document-versions", "knowledge-bases"]) void client.invalidateQueries({ queryKey: [key] });
+  }, 1000);
+}
 
 export function applyEvent(client: QueryClient, event: LiveEvent) {
   if (event.type === "system_sample") {
@@ -19,6 +43,8 @@ export function applyEvent(client: QueryClient, event: LiveEvent) {
         : [job, ...old];
     });
     if (job.status === "succeeded") void client.invalidateQueries({ queryKey: ["models"] });
+  } else if (event.type === "document") {
+    applyDocument(client, event.data);
   } else {
     void client.invalidateQueries({ queryKey: ["models"] });
   }

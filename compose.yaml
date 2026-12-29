@@ -9,7 +9,7 @@ x-logging: &logging
   options: { max-size: 20m, max-file: "5" }
 
 x-backend: &backend
-  image: offline-ai-platform/backend:${PLATFORM_VERSION:-0.1.0}
+  image: offline-ai-platform/backend:${PLATFORM_VERSION:-0.2.0}
   # Never fetch at start: every image is built or loaded beforehand.
   pull_policy: never
   restart: unless-stopped
@@ -28,6 +28,11 @@ x-backend: &backend
     HTTPS_ENABLED: ${HTTPS_ENABLED:-false}
     OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
     DEFAULT_MAX_OUTPUT_TOKENS: ${DEFAULT_MAX_OUTPUT_TOKENS:-4096}
+    MAX_DOCUMENT_MB: ${MAX_DOCUMENT_MB:-200}
+    DOCUMENT_TIMEOUT_MINUTES: ${DOCUMENT_TIMEOUT_MINUTES:-60}
+    DOCUMENT_MEMORY_GB: ${DOCUMENT_MEMORY_GB:-4}
+    DOCUMENT_MAX_PAGES: ${DOCUMENT_MAX_PAGES:-2000}
+    OCR_LANGUAGES: ${OCR_LANGUAGES:-eng}
     MAX_UPLOAD_GB: ${MAX_UPLOAD_GB:-200}
     MIN_FREE_DISK_GB: ${MIN_FREE_DISK_GB:-5}
     SESSION_HOURS: ${SESSION_HOURS:-8}
@@ -43,7 +48,7 @@ x-backend: &backend
 
 services:
   web:
-    image: offline-ai-platform/web:${PLATFORM_VERSION:-0.1.0}
+    image: offline-ai-platform/web:${PLATFORM_VERSION:-0.2.0}
     pull_policy: never
     build: { context: ., dockerfile: deploy/nginx/Dockerfile }
     restart: unless-stopped
@@ -60,7 +65,7 @@ services:
   # Applies migrations and creates the first administrator, then exits.
   setup:
     <<: *backend
-    build: { context: ./backend }
+    build: { context: ./backend, target: backend }
     restart: "no"
     command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py bootstrap"]
     environment:
@@ -99,6 +104,18 @@ services:
     healthcheck:
       <<: *worker-health
       test: ["CMD-SHELL", "celery -A config inspect ping -d models@$$HOSTNAME -t 10 >/dev/null"]
+
+  # Reads uploaded documents. It has its own image with LibreOffice and Tesseract, and stays on the
+  # internal network even when the others may reach the host's Ollama, because it opens untrusted files.
+  document-worker:
+    <<: *backend
+    image: offline-ai-platform/documents:${PLATFORM_VERSION:-0.2.0}
+    build: { context: ./backend, target: documents }
+    command: celery -A config worker -Q documents --concurrency ${DOCUMENT_JOB_CONCURRENCY:-2} --loglevel INFO --hostname documents@%h
+    volumes: [data:/data]
+    healthcheck:
+      <<: *worker-health
+      test: ["CMD-SHELL", "celery -A config inspect ping -d documents@$$HOSTNAME -t 10 >/dev/null"]
 
   scheduler:
     <<: *backend
