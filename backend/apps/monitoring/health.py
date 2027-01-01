@@ -13,6 +13,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 from apps.model_registry import registry
+from apps.retrieval import services
 from config.celery import app as celery
 
 from .models import SystemSample
@@ -47,12 +48,31 @@ def _worker():
     return OK, "Background tasks are running."
 
 
+def _answers(worker: str) -> bool:
+    # Workers answer even while they are busy with a long task.
+    answers = celery.control.ping(timeout=1)
+    return any(name.startswith(f"{worker}@") for answer in answers for name in answer)
+
+
 def _document_worker():
-    # Workers answer even while they are busy with a long document.
-    names = celery.control.ping(timeout=1)
-    if any(name.startswith("documents@") for answer in names for name in answer):
+    if _answers("documents"):
         return OK, "Uploaded documents are being processed."
     return FAILED, "The document worker does not answer, so uploaded documents wait."
+
+
+def _index_worker():
+    if _answers("index"):
+        return OK, "Documents are being made searchable."
+    return FAILED, "The index worker does not answer, so new documents can't be found by search."
+
+
+def _search_models():
+    info = services.encoder().info()  # not the cached one
+    return OK, f"{info.embedding} and {info.reranker} are loaded."
+
+
+def _vector_database():
+    return OK, f"Qdrant {services.vectors().version()}"
 
 
 def _ollama():
@@ -79,6 +99,9 @@ CHECKS = {
     "redis": ("Queue and cache", _redis, True),
     "worker": ("Background worker", _worker, True),
     "document_worker": ("Document worker", _document_worker, True),
+    "index_worker": ("Index worker", _index_worker, True),
+    "search_models": ("Search models", _search_models, True),
+    "vector_database": ("Vector database", _vector_database, True),
     "ollama": ("Ollama", _ollama, True),
     "storage": ("File storage", _storage, True),
     "model_folder": ("Model export folder", _model_folder, False),

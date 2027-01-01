@@ -1,14 +1,15 @@
-import { DownloadOutlined, EditOutlined, LeftOutlined, RightOutlined, UploadOutlined } from "@ant-design/icons";
+import { DownloadOutlined, EditOutlined, LeftOutlined, MessageOutlined, RightOutlined, UploadOutlined } from "@ant-design/icons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Alert, App, Button, Card, Descriptions, Dropdown, Empty, Flex, Form, Input, InputNumber, Modal, Pagination, Result, Select, Skeleton, Table, Tabs, Tag, Tooltip, Typography } from "antd";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError, api } from "../api/client";
-import { useAction, useCategories, useDocument, useDocumentOptions } from "../api/hooks";
+import { useAction, useCan, useCategories, useDocument, useDocumentOptions } from "../api/hooks";
 import type { Block, DocumentDetail, DocumentVersion, KnowledgeBase, OutlineItem, Page } from "../api/types";
 import { uploadFile } from "../api/upload";
 import { LoadError, PageHeader } from "../components/common";
 import { DocumentStatusTag, PlacementFields, SearchBox, TagsInput, VISIBILITY, pageText, placementValues } from "../components/documents";
+import { DocumentConnections } from "../components/connections";
 import { bytes, dateTime, number } from "../format";
 
 const BLOCKS_PER_PAGE = 100;
@@ -23,7 +24,11 @@ export function DocumentPage() {
     queryKey: ["document-versions", id],
     queryFn: () => api.get<DocumentVersion[]>(`/documents/${id}/versions/`),
   });
-  const [chosen, setChosen] = useState<number>();
+  const can = useCan();
+  // A link from an answer or a search result names the version and the place in it.
+  const [params] = useSearchParams();
+  const place = params.has("position") ? Number(params.get("position")) : undefined;
+  const [chosen, setChosen] = useState<number | undefined>(Number(params.get("version")) || undefined);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const reprocess = useAction((force_ocr: boolean) => api.post(`/documents/${id}/reprocess/`, { force_ocr }), {
@@ -54,6 +59,11 @@ export function DocumentPage() {
         note={[shown.format_label, pageText(shown), bytes(shown.size_bytes)].filter(Boolean).join(" · ")}
         actions={
           <>
+            {can("models.use") && document.search_index?.status === "ready" && (
+              <Button icon={<MessageOutlined />} onClick={() => navigate(`/chat?document=${id}`)}>
+                Ask about it
+              </Button>
+            )}
             <Button icon={<DownloadOutlined />} href={`/api/v1/documents/${id}/versions/${shown.number}/file/`}>
               Download
             </Button>
@@ -122,14 +132,16 @@ export function DocumentPage() {
       <div className="split">
         <Card size="small">
           <Tabs
-            key={`${shown.number}-${shown.processed_at}`}
+            key={`${shown.number}-${shown.processed_at}-${place}`}
+            defaultActiveKey={place !== undefined && hasText ? "text" : undefined}
             items={[
               ...(shown.preview_count ? [{ key: "preview", label: "Preview", children: <Preview id={id} version={shown} /> }] : []),
               {
                 key: "text",
                 label: "Extracted text",
-                children: hasText ? <Content id={id} version={shown} /> : <Empty description="Nothing has been read from this file yet" />,
+                children: hasText ? <Content id={id} version={shown} place={place} /> : <Empty description="Nothing has been read from this file yet" />,
               },
+              { key: "connections", label: "Connections", children: <DocumentConnections id={id} /> },
               {
                 key: "versions",
                 label: `Versions (${versions.data.length})`,
@@ -144,6 +156,12 @@ export function DocumentPage() {
       {adding && <VersionDialog id={id} onClose={() => setAdding(false)} onAdded={() => setChosen(undefined)} />}
     </div>
   );
+}
+
+function searchText({ status, error, passages, is_partial }: NonNullable<DocumentDetail["search_index"]>) {
+  if (status === "failed") return `Not searchable: ${error}`;
+  if (status !== "ready") return "Being prepared";
+  return `${passages} ${passages === 1 ? "passage" : "passages"}${is_partial ? ". The document is very long, so only its beginning can be found." : ""}`;
 }
 
 // ------------------------------------------------------------------ preview
@@ -181,11 +199,11 @@ function Preview({ id, version }: { id: number; version: DocumentVersion }) {
 
 // ------------------------------------------------------------------ extracted text
 
-function Content({ id, version }: { id: number; version: DocumentVersion }) {
+function Content({ id, version, place }: { id: number; version: DocumentVersion; place?: number }) {
   const base = `/documents/${id}/versions/${version.number}`;
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(place === undefined ? 1 : Math.floor(place / BLOCKS_PER_PAGE) + 1);
   const [search, setSearch] = useState("");
-  const [target, setTarget] = useState<number | null>(null);
+  const [target, setTarget] = useState<number | null>(place ?? null);
   const stamp = version.processed_at;
   const outline = useQuery({ queryKey: ["document-outline", id, version.number, stamp], queryFn: () => api.get<OutlineItem[]>(`${base}/outline/`) });
   const query = useQuery({
@@ -236,7 +254,7 @@ function Content({ id, version }: { id: number; version: DocumentVersion }) {
       {query.isPending && <Skeleton active />}
       <div className="extracted" ref={box}>
         {query.data?.results.map((block, index, all) => (
-          <div key={block.position} data-position={block.position}>
+          <div key={block.position} data-position={block.position} className={block.position === place ? "found" : undefined}>
             {block.page !== null && block.page !== all[index - 1]?.page && (
               <div className="page-mark">
                 {version.page_kind === "slide" ? "Slide" : version.page_kind === "sheet" ? "Sheet" : "Page"} {block.page}
@@ -467,6 +485,7 @@ function Details({ document, version }: { document: DocumentDetail; version: Doc
     ["Owner", document.owner],
     ["Folder", document.source_path],
     ["Words", version.processed_at && number(version.word_count)],
+    ["Search", document.search_index && version.number === document.current && searchText(document.search_index)],
     [
       "Text recognition",
       version.ocr_pages > 0 && `${version.ocr_pages} ${version.ocr_pages === 1 ? "page" : "pages"}${version.ocr_confidence === null ? "" : `, ${number(version.ocr_confidence)}% average confidence`}`,

@@ -15,7 +15,7 @@ export type GenerationEvent =
   | { type: "error"; detail: string };
 
 /** Splits a byte stream into JSON lines. A line can arrive in several pieces. */
-export async function* readLines(stream: ReadableStream<Uint8Array>): AsyncGenerator<GenerationEvent> {
+export async function* readLines<T = GenerationEvent>(stream: ReadableStream<Uint8Array>): AsyncGenerator<T> {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let pending = "";
@@ -25,7 +25,7 @@ export async function* readLines(stream: ReadableStream<Uint8Array>): AsyncGener
       pending += decoder.decode(value, { stream: !done });
       const lines = pending.split("\n");
       pending = lines.pop() ?? "";
-      for (const line of lines) if (line) yield JSON.parse(line) as GenerationEvent;
+      for (const line of lines) if (line) yield JSON.parse(line) as T;
       if (done) return;
     }
   } finally {

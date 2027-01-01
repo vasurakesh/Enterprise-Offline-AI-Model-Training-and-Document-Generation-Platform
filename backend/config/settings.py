@@ -24,6 +24,8 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.model_registry",
     "apps.documents",
+    "apps.retrieval",
+    "apps.chat",
     "apps.monitoring",
 ]
 
@@ -103,7 +105,7 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Enterprise Offline AI Platform API",
-    "VERSION": "0.2.0",
+    "VERSION": "0.3.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
@@ -111,6 +113,9 @@ SPECTACULAR_SETTINGS = {
         "ModelKindEnum": "apps.model_registry.models.LLMModel.Kind",
         "KnowledgeBaseKindEnum": "apps.documents.models.KnowledgeBase.Kind",
         "DocumentVisibilityEnum": "apps.documents.models.Visibility",
+        "MessageStatusEnum": "apps.chat.models.Message.Status",
+        "EntityKindEnum": "apps.retrieval.models.GraphEntity.Kind",
+        "IndexStatusEnum": "apps.retrieval.models.DocumentIndex.Status",
         "DocumentStatusEnum": "apps.documents.models.DocumentVersion.Status",
     },
 }
@@ -145,6 +150,14 @@ OLLAMA_BASE_URL = env("OLLAMA_BASE_URL", default="http://ollama:11434").rstrip("
 DEFAULT_MAX_OUTPUT_TOKENS = env.int("DEFAULT_MAX_OUTPUT_TOKENS", default=4096)
 OLLAMA_TIMEOUT_SECONDS = env.int("OLLAMA_TIMEOUT_SECONDS", default=600)
 
+# Search. The AI service turns text into vectors and judges relevance; Qdrant stores the index.
+AI_SERVICE_URL = env("AI_SERVICE_URL", default="http://ai-service:8100").rstrip("/")
+QDRANT_URL = env("QDRANT_URL", default="http://qdrant:6333").rstrip("/")
+MAX_PASSAGES_PER_DOCUMENT = env.int("MAX_PASSAGES_PER_DOCUMENT", default=20_000)
+# How much of the model's context window an answer with sources may use. More costs memory and time.
+ANSWER_CONTEXT_TOKENS = env.int("ANSWER_CONTEXT_TOKENS", default=8192)
+ANSWER_MAX_TOKENS = env.int("ANSWER_MAX_TOKENS", default=1024)
+
 # Celery
 CELERY_BROKER_URL = f"{REDIS_URL}/0" if REDIS_URL else "memory://"
 CELERY_TASK_IGNORE_RESULT = True
@@ -153,6 +166,7 @@ CELERY_TIMEZONE = "UTC"
 CELERY_TASK_ROUTES = {
     "model_registry.import": {"queue": "models"},
     "documents.process": {"queue": "documents"},
+    "retrieval.*": {"queue": "index"},
 }
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
@@ -169,6 +183,8 @@ CELERY_BEAT_SCHEDULE = {
     "sync-ollama": {"task": "model_registry.sync", "schedule": 60, "options": {"expires": 60}},
     "model-housekeeping": {"task": "model_registry.housekeeping", "schedule": 600},
     "document-housekeeping": {"task": "documents.housekeeping", "schedule": 600},
+    "index-check": {"task": "retrieval.check", "schedule": 60, "options": {"expires": 60}},
+    "index-housekeeping": {"task": "retrieval.housekeeping", "schedule": 3600, "options": {"expires": 3600}},
 }
 
 LOGGING = {

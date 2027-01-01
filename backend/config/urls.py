@@ -8,6 +8,8 @@ v1 = [
     path("", include("apps.audit.urls")),
     path("", include("apps.model_registry.urls")),
     path("", include("apps.documents.urls")),
+    path("", include("apps.retrieval.urls")),
+    path("", include("apps.chat.urls")),
     path("", include("apps.monitoring.urls")),
     path("schema/", SpectacularAPIView.as_view(permission_classes=[capability("system.view")])),
 ]

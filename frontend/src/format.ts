@@ -45,6 +45,7 @@ const ACTIONS: Record<string, string> = {
   "knowledge_base.deleted": "deleted knowledge base",
   "knowledge_base.documents_added": "added documents to",
   "knowledge_base.documents_removed": "removed documents from",
+  "index.rebuilt": "started to rebuild the",
   "department.created": "created department",
   "department.updated": "updated department",
   "department.deleted": "deleted department",

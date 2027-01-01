@@ -143,6 +143,13 @@ class OllamaClient:
         if not finished:
             raise OllamaError("Ollama stopped before it finished creating the model.")
 
+    def chat(self, model: str, messages: list[dict], options: dict, schema: dict | None = None) -> str:
+        """One whole answer. With `schema`, the answer is JSON of that shape."""
+        payload = {"model": model, "messages": messages, "options": options, "stream": False}
+        if schema:
+            payload["format"] = schema
+        return self._request("POST", "/api/chat", json=payload).json()["message"]["content"]
+
     async def chat_stream(self, model: str, messages: list[dict], options: dict) -> AsyncIterator[dict]:
         """Yields Ollama's chat events. Closing the iterator stops the generation."""
         payload = {"model": model, "messages": messages, "options": options, "stream": True}

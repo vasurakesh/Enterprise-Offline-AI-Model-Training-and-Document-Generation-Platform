@@ -231,6 +231,21 @@ TEXTS = {
         "# Leave Policy\n\nThis policy applies to all staff.\n\n## Eligibility\n\n1. Regular staff\n2. Staff on "
         "contract\n   - after one year\n\n## Entitlement\n\n| Type | Days |\n|---|---|\n| Annual | 30 |\n| Medical | 12 |\n"
     ),
+    "travel-policy-2023.txt": (
+        "TRAVEL POLICY\n\nRef: HR/POL/2023/4\n\n1. Daily allowance\nThe daily allowance for official travel is 800 "
+        "rupees.\n\n2. Mode of travel\nStaff travel by rail. Air travel needs the approval of the Director.\n"
+    ),
+    "travel-policy-2026.txt": (
+        "TRAVEL POLICY\n\nRef: HR/POL/2026/9\n\nThis policy supersedes HR/POL/2023/4 with effect from 1 April 2026.\n\n"
+        "1. Daily allowance\nThe daily allowance for official travel is 1200 rupees.\n\n2. Mode of travel\nStaff may "
+        "travel by air when the journey by rail takes longer than eight hours.\n"
+    ),
+    "lakeside-progress-note.txt": (
+        "INTERNAL NOTE\n\nSubject: Progress at the Lakeside Pumping Station\n\nThis refers to letter MWA/ENG/2026/118. The "
+        "new pump set has arrived at the Lakeside Pumping Station. The Statement of Requirements (SOR) for flow "
+        "meters was sent to the bidders.\n\nThe work is delayed by three weeks because the foundation has cracks. The "
+        "contractor repairs the foundation at their own cost.\n"
+    ),
     "notice.html": (
         "<html><head><title>Water supply notice</title><script>alert(1)</script></head><body><nav>Menu</nav>"
         "<h1>Water supply notice</h1><p>Supply stops on <b>4 May 2026</b> from 10:00 to 14:00.</p><ul><li>Zone "

@@ -1,3 +1,6 @@
+/** What a document calls its pages. Empty when it has none. */
+export type PageKind = "page" | "slide" | "sheet" | "";
+
 export interface User {
   id: number;
   username: string;
@@ -158,7 +161,7 @@ export interface VersionSummary {
   progress: number;
   error: string;
   page_count: number | null;
-  page_kind: "page" | "slide" | "sheet" | "";
+  page_kind: PageKind;
   ocr_pages: number;
 }
 
@@ -205,7 +208,10 @@ export interface DocumentDetail extends DocumentRow {
   shared_departments: number[];
   shared_department_names: string[];
   knowledge_bases: { id: number; name: string }[];
+  search_index: { status: IndexStatus; error: string; passages: number; is_partial: boolean } | null;
 }
+
+export type IndexStatus = "queued" | "running" | "ready" | "failed";
 
 export interface Block {
   position: number;
@@ -242,6 +248,7 @@ export interface KnowledgeBase {
   shared_departments: number[];
   document_count: number;
   ready_count: number;
+  searchable_count: number;
   can_edit: boolean;
   created_by: string;
   updated_at: string;
@@ -261,6 +268,7 @@ export interface DocumentStats {
   total: number;
   processed: number;
   processing: number;
+  searchable: number;
   failed: number;
   words: number;
   storage_bytes: number;
@@ -306,6 +314,18 @@ export interface InferenceNumbers {
   first_token_ms: number | null;
 }
 
+export interface IndexNumbers {
+  indexed: number;
+  waiting: number;
+  failed: number;
+  passages: number;
+  // Null when the search services don't answer.
+  vectors: number | null;
+  embedding_model: string | null;
+  reranker: string | null;
+  dimensions: number | null;
+}
+
 export interface Dashboard {
   default_model: { id: number; name: string; version: number | null } | null;
   activity: { id: number; time: string; actor: string | null; action: string; target: string }[];
@@ -320,6 +340,7 @@ export interface Dashboard {
     fine_tuned: number;
     storage_bytes: number;
   };
+  search_index?: IndexNumbers;
   imports?: { succeeded: number; failed: number; running: number };
   inference?: {
     totals: InferenceNumbers;

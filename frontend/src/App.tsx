@@ -6,7 +6,9 @@ import type { Capability } from "./api/types";
 import { Shell } from "./components/Shell";
 import { AuditPage } from "./pages/Audit";
 import { CategoriesPage } from "./pages/Categories";
+import { ChatPage } from "./pages/Chat";
 import { ComparePage } from "./pages/Compare";
+import { ConnectionsPage, EntityPage } from "./pages/Connections";
 import { DashboardPage } from "./pages/Dashboard";
 import { DocumentPage } from "./pages/Document";
 import { DocumentsPage } from "./pages/Documents";
@@ -19,6 +21,7 @@ import { LoginPage } from "./pages/Login";
 import { ModelPage } from "./pages/Model";
 import { ModelsPage } from "./pages/Models";
 import { PasswordPage } from "./pages/Password";
+import { SearchPage } from "./pages/Search";
 import { UsersPage } from "./pages/Users";
 
 function Guard({ need, children }: { need: Capability; children: React.ReactNode }) {
@@ -53,6 +56,10 @@ export function App() {
         <Route path="models/import" element={<Guard need="models.manage"><ImportPage /></Guard>} />
         <Route path="models/compare" element={<ComparePage />} />
         <Route path="models/:id" element={<ModelPage />} />
+        <Route path="chat/:id?" element={<Guard need="models.use"><ChatPage /></Guard>} />
+        <Route path="search" element={<Guard need="documents.view"><SearchPage /></Guard>} />
+        <Route path="connections" element={<Guard need="documents.view"><ConnectionsPage /></Guard>} />
+        <Route path="connections/:id" element={<Guard need="documents.view"><EntityPage /></Guard>} />
         <Route path="documents" element={<Guard need="documents.view"><DocumentsPage /></Guard>} />
         <Route path="documents/upload" element={<Guard need="documents.upload"><DocumentUploadPage /></Guard>} />
         <Route path="documents/categories" element={<Guard need="documents.manage_all"><CategoriesPage /></Guard>} />

@@ -51,8 +51,25 @@ def _prepare(user, model_id, body):
     return model, system, {"num_predict": settings.DEFAULT_MAX_OUTPUT_TOKENS} | options
 
 
-def _line(kind, **data) -> bytes:
-    return json.dumps({"type": kind, **data}, ensure_ascii=False).encode() + b"\n"
+def as_line(event: dict) -> bytes:
+    return json.dumps(event, ensure_ascii=False).encode() + b"\n"
+
+
+def stream(lines) -> StreamingHttpResponse:
+    return StreamingHttpResponse(
+        lines,
+        content_type="application/x-ndjson",
+        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
+    )
+
+
+def problems(exc: ValidationError) -> JsonResponse:
+    found = [f"{'.'.join(map(str, item['loc']))}: {item['msg']}" for item in exc.errors()]
+    return JsonResponse({"detail": "; ".join(found)}, status=400)
+
+
+def model_client() -> OllamaClient:
+    return OllamaClient(settings.OLLAMA_BASE_URL, timeout=settings.OLLAMA_TIMEOUT_SECONDS)
 
 
 def _rate(event) -> float | None:
@@ -60,7 +77,8 @@ def _rate(event) -> float | None:
     return round(event.get("eval_count", 0) / (duration / 1e9), 2) if duration else None
 
 
-async def _generate(client, model, user, messages, options):
+async def run_model(client, model, user, messages, options):
+    """Runs a model and records the timing. Yields events as dictionaries: thinking, token, error, done."""
     started, first_token = time.monotonic(), None
     result = InferenceRecord(model=model, user=user, succeeded=False)
     try:
@@ -70,28 +88,33 @@ async def _generate(client, model, user, messages, options):
                 if first_token is None:
                     first_token = int((time.monotonic() - started) * 1000)
                 if message.get("thinking"):
-                    yield _line("thinking", text=message["thinking"])
+                    yield {"type": "thinking", "text": message["thinking"]}
                 if message.get("content"):
-                    yield _line("token", text=message["content"])
+                    yield {"type": "token", "text": message["content"]}
             if event.get("done"):
                 result.succeeded = True
                 result.prompt_tokens = event.get("prompt_eval_count") or 0
                 result.output_tokens = event.get("eval_count") or 0
                 result.tokens_per_second = _rate(event)
     except OllamaError as exc:
-        yield _line("error", detail=str(exc))
+        yield {"type": "error", "detail": str(exc)}
     result.first_token_ms = first_token
     result.total_ms = int((time.monotonic() - started) * 1000)
     await result.asave()
     if result.succeeded:
-        yield _line(
-            "done",
-            prompt_tokens=result.prompt_tokens,
-            output_tokens=result.output_tokens,
-            tokens_per_second=result.tokens_per_second,
-            first_token_ms=result.first_token_ms,
-            total_ms=result.total_ms,
-        )
+        yield {
+            "type": "done",
+            "prompt_tokens": result.prompt_tokens,
+            "output_tokens": result.output_tokens,
+            "tokens_per_second": result.tokens_per_second,
+            "first_token_ms": result.first_token_ms,
+            "total_ms": result.total_ms,
+        }
+
+
+async def _generate(client, model, user, messages, options):
+    async for event in run_model(client, model, user, messages, options):
+        yield as_line(event)
 
 
 @require_POST
@@ -102,17 +125,11 @@ async def generate(request, pk):
     try:
         body = GenerateRequest.model_validate_json(request.body)
     except ValidationError as exc:
-        problems = [f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()]
-        return JsonResponse({"detail": "; ".join(problems)}, status=400)
+        return problems(exc)
     prepared = await _prepare(user, pk, body)
     if isinstance(prepared, JsonResponse):
         return prepared
     model, system, options = prepared
     messages = [{"role": "system", "content": system}] if system else []
     messages.append({"role": "user", "content": body.prompt})
-    client = OllamaClient(settings.OLLAMA_BASE_URL, timeout=settings.OLLAMA_TIMEOUT_SECONDS)
-    return StreamingHttpResponse(
-        _generate(client, model, user, messages, options),
-        content_type="application/x-ndjson",
-        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
-    )
+    return stream(_generate(model_client(), model, user, messages, options))
