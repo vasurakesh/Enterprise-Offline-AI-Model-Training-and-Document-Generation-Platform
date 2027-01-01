@@ -15,7 +15,7 @@ Copy the `offline-bundle` folder to the target machine, open a terminal in it, a
 
 ```
 docker load -i images.tar
-docker run --rm --user root -v "${PWD}:/out" offline-ai-platform/backend:0.3.0 python scripts/init_env.py --ollama host
+docker run --rm --user root -v "${PWD}:/out" offline-ai-platform/backend:0.4.0 python scripts/init_env.py --ollama host
 docker compose up -d
 docker compose exec backend python manage.py healthcheck
 ```
@@ -88,7 +88,7 @@ or keep model exports. The vector database needs no backup: after a restore, the
 ```
 docker compose exec -T postgres pg_dump -U platform -Fc -f /tmp/platform.dump platform
 docker compose cp postgres:/tmp/platform.dump platform.dump
-docker run --rm --user root -v offline-ai-platform_data:/data:ro -v "${PWD}:/out" offline-ai-platform/backend:0.3.0 tar cf /out/data.tar -C /data .
+docker run --rm --user root -v offline-ai-platform_data:/data:ro -v "${PWD}:/out" offline-ai-platform/backend:0.4.0 tar cf /out/data.tar -C /data .
 ```
 
 To restore on a new machine: install with the same `.env`, then
@@ -97,7 +97,7 @@ To restore on a new machine: install with the same `.env`, then
 docker compose stop web backend worker model-worker document-worker index-worker scheduler
 docker compose cp platform.dump postgres:/tmp/platform.dump
 docker compose exec -T postgres pg_restore -U platform -d platform --clean --if-exists /tmp/platform.dump
-docker run --rm --user root -v offline-ai-platform_data:/data -v "${PWD}:/in:ro" offline-ai-platform/backend:0.3.0 tar xpf /in/data.tar -C /data
+docker run --rm --user root -v offline-ai-platform_data:/data -v "${PWD}:/in:ro" offline-ai-platform/backend:0.4.0 tar xpf /in/data.tar -C /data
 docker compose up -d
 ```
 
@@ -108,16 +108,19 @@ Make a backup first (section 6). Documents, users and settings are kept, and the
 With the source code, after `git pull`:
 
 ```
-docker build -t offline-ai-platform/backend:0.3.0 backend
-docker build -t offline-ai-platform/documents:0.3.0 --target documents backend
-docker build -t offline-ai-platform/ai:0.3.0 --target ai backend
-docker build -t offline-ai-platform/web:0.3.0 -f deploy/nginx/Dockerfile .
+docker build -t offline-ai-platform/backend:0.4.0 backend
+docker build -t offline-ai-platform/documents:0.4.0 --target documents backend
+docker build -t offline-ai-platform/ai:0.4.0 --target ai backend
+docker build -t offline-ai-platform/web:0.4.0 -f deploy/nginx/Dockerfile .
 docker pull qdrant/qdrant:v1.21.0-unprivileged
 docker compose up -d
 ```
 
 Offline: copy the new `offline-bundle` over the old folder, keep your `.env`, and run `docker load -i images.tar` and
-`docker compose up -d`. If `.env` sets `PLATFORM_VERSION`, change it to 0.3.0.
+`docker compose up -d`. If `.env` sets `PLATFORM_VERSION`, change it to 0.4.0.
+
+Coming from phase 3, AI administrators and department administrators get the new right to manage writing styles, and existing
+documents are searched for terms in the background. Writing styles start empty: open **Writing styles** and choose a category.
 
 Coming from phase 2, existing documents become searchable by themselves, starting within a minute. **System health** shows
 the progress.
@@ -143,7 +146,16 @@ the progress.
   `model.onnx`, `tokenizer.json` and `spec.json`; `ai/retrieval/catalog.py` shows the fields.
 - **Building the index again.** **System health > Search index > Build again**. Nothing is lost by it.
 
-## 10. Problems
+## 10. Writing styles
+
+- **Good documents make good rules.** Choose 5 to 30 documents that are written as future ones should be. Fewer than three
+  show the habits of one author. The **Documents** tab names those that don't fit.
+- **Review the draft.** Turn off what is chance, correct what is wrong, and approve. Until then nobody writes with it.
+- **Choosing the style by itself** works for styles with a document category. The text, or the kind of document that the
+  instruction names, decides.
+- **Language model.** A model with 7B parameters or more keeps the meaning better. **Only check** needs no model.
+
+## 11. Problems
 
 | Symptom | What to do |
 |---|---|
@@ -154,5 +166,7 @@ the progress.
 | Documents stay at "Waiting" | `docker compose ps document-worker`, then `docker compose logs document-worker` |
 | Documents stay at "Being prepared" in search | **System health** names the service that fails. `docker compose logs index-worker ai-service qdrant` |
 | Chat says the documents lack the information, but they have it | Try **Search** with the same words. If it is found there, turn on **Search thoroughly**, or choose the document |
+| An analysis stays at "Waiting" | `docker compose ps index-worker`, then `docker compose logs index-worker`. A lost one starts again after two minutes |
+| A rewritten text misses parts of the style | Press **Improve again**, or use a larger model. The report shows which rules are missing |
 | Answers are slow | The model decides the speed. Use a smaller one, a GPU, or a lower `ANSWER_CONTEXT_TOKENS` |
 | Anything else | `docker compose logs --tail 100 backend worker model-worker document-worker index-worker ai-service` |

@@ -1,5 +1,6 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import type { StyleProfile } from "./api/styles";
 import type { DocumentDetail, DocumentRow, DocumentStatus, IndexStatus, ModelJob, Page, SystemData, SystemSample } from "./api/types";
 
 interface DocumentProgress {
@@ -16,7 +17,10 @@ interface IndexProgress {
   passages: number;
 }
 
+type StyleProgress = Pick<StyleProfile, "id" | "analysis" | "analysis_progress">;
+
 type LiveEvent =
+  | { type: "style_profile"; data: StyleProgress }
   | { type: "document_index"; data: IndexProgress }
   | { type: "document"; data: DocumentProgress }
   | { type: "system_sample"; data: SystemSample }
@@ -48,6 +52,12 @@ function applyIndex(client: QueryClient, { id, status, passages }: IndexProgress
   if (status === "ready" || status === "failed") reloadLists(client);
 }
 
+function applyStyle(client: QueryClient, data: StyleProgress) {
+  client.setQueryData<StyleProfile[]>(["styles"], (old) => old?.map((row) => (row.id === data.id ? { ...row, ...data } : row)));
+  client.setQueryData<StyleProfile>(["styles", data.id], (old) => old && { ...old, ...data });
+  if (data.analysis === "idle" || data.analysis === "failed") void client.invalidateQueries({ queryKey: ["styles"] });
+}
+
 export function applyEvent(client: QueryClient, event: LiveEvent) {
   if (event.type === "system_sample") {
     client.setQueriesData<SystemData>({ queryKey: ["system"] }, (old) => old && { ...old, latest: event.data });
@@ -62,6 +72,8 @@ export function applyEvent(client: QueryClient, event: LiveEvent) {
     if (job.status === "succeeded") void client.invalidateQueries({ queryKey: ["models"] });
   } else if (event.type === "document") {
     applyDocument(client, event.data);
+  } else if (event.type === "style_profile") {
+    applyStyle(client, event.data);
   } else if (event.type === "document_index") {
     applyIndex(client, event.data);
   } else {

@@ -17,6 +17,8 @@ CAPABILITIES = {
     "documents.manage_all": "Manage documents, categories and knowledge bases of every department",
     "knowledge.view": "Open knowledge bases shared with you",
     "knowledge.manage": "Manage the knowledge bases of your own department",
+    "styles.view": "Write with approved writing styles and terms",
+    "styles.manage": "Manage the writing styles and terms of your own department",
     "users.manage": "Create and edit users and departments",
     "audit.view": "Read the audit log",
     "system.view": "See hardware usage and service health",
@@ -29,6 +31,7 @@ _EVERYONE = [
     "documents.view",
     "documents.upload",
     "knowledge.view",
+    "styles.view",
 ]
 
 SUPER_ADMIN = "super_admin"
@@ -40,7 +43,7 @@ ROLES = {
     SUPER_ADMIN: ("Super Administrator", "Complete access, including users", list(CAPABILITIES)),
     AI_ADMIN: (
         "AI Administrator",
-        "Manages models, documents and knowledge bases, and watches system resources",
+        "Manages models, documents, knowledge bases and writing styles, and watches system resources",
         [
             *_EVERYONE,
             "models.manage",
@@ -49,13 +52,14 @@ ROLES = {
             "documents.manage",
             "documents.manage_all",
             "knowledge.manage",
+            "styles.manage",
             "system.view",
         ],
     ),
     DEPARTMENT_ADMIN: (
         "Department Administrator",
-        "Manages one department's documents and knowledge bases",
-        [*_EVERYONE, "documents.manage", "knowledge.manage"],
+        "Manages one department's documents, knowledge bases and writing styles",
+        [*_EVERYONE, "documents.manage", "knowledge.manage", "styles.manage"],
     ),
     USER: ("Normal User", "Uses active models and shared documents", _EVERYONE),
 }

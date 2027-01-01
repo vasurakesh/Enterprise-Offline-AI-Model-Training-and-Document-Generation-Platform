@@ -87,6 +87,11 @@ def test_role_matrix(api, ollama, role):
         "document-categories/": "documents.view",
         "knowledge-bases/": "knowledge.view",
         "dashboard/": "dashboard.view",
+        "style-profiles/": "styles.view",
+        "style-rule-kinds/": "styles.view",
+        "style-profiles/suggestions/": "styles.manage",
+        "terms/": "styles.view",
+        "terms/suggestions/": "styles.manage",
     }.items():
         status = client.get(f"{V1}/{path}").status_code
         if capability in allowed:

@@ -83,7 +83,7 @@ class Question:
         return planner.make_plan(question, scoped_documents=len(self.body.documents))
 
 
-def _choose_model(user, model_id):
+def choose_model(user, model_id):
     models = live_models().filter(kind=LLMModel.Kind.RUNTIME, is_present=True)
     if not user.can("models.manage"):
         models = models.filter(is_active=True)
@@ -97,7 +97,7 @@ def _prepare(user, conversation_id, body: AskRequest):
     conversation = Conversation.objects.filter(pk=conversation_id, user=user).first()
     if conversation is None:
         return JsonResponse({"detail": "This conversation does not exist."}, status=404)
-    model = _choose_model(user, body.model)
+    model = choose_model(user, body.model)
     if model is None:
         detail = (
             "This model is not available."

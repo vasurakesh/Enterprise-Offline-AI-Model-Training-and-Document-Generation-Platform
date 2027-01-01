@@ -22,7 +22,12 @@ import { ModelPage } from "./pages/Model";
 import { ModelsPage } from "./pages/Models";
 import { PasswordPage } from "./pages/Password";
 import { SearchPage } from "./pages/Search";
+import { StylePage } from "./pages/Style";
+import { StyleComparePage } from "./pages/StyleCompare";
+import { StylesPage } from "./pages/Styles";
+import { TermsPage } from "./pages/Terms";
 import { UsersPage } from "./pages/Users";
+import { WritePage } from "./pages/Write";
 
 function Guard({ need, children }: { need: Capability; children: React.ReactNode }) {
   const can = useCan();
@@ -66,6 +71,11 @@ export function App() {
         <Route path="documents/:id" element={<Guard need="documents.view"><DocumentPage /></Guard>} />
         <Route path="knowledge-bases" element={<Guard need="knowledge.view"><KnowledgeBasesPage /></Guard>} />
         <Route path="knowledge-bases/:id" element={<Guard need="knowledge.view"><KnowledgeBasePage /></Guard>} />
+        <Route path="write" element={<Guard need="models.use"><WritePage /></Guard>} />
+        <Route path="styles" element={<Guard need="styles.view"><StylesPage /></Guard>} />
+        <Route path="styles/compare" element={<Guard need="styles.view"><StyleComparePage /></Guard>} />
+        <Route path="styles/:id" element={<Guard need="styles.view"><StylePage /></Guard>} />
+        <Route path="terms" element={<Guard need="styles.view"><TermsPage /></Guard>} />
         <Route path="users" element={<Guard need="users.manage"><UsersPage /></Guard>} />
         <Route path="audit" element={<Guard need="audit.view"><AuditPage /></Guard>} />
         <Route path="health" element={<Guard need="system.view"><HealthPage /></Guard>} />

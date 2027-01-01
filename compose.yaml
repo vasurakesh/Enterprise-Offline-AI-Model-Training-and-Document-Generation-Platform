@@ -9,7 +9,7 @@ x-logging: &logging
   options: { max-size: 20m, max-file: "5" }
 
 x-backend: &backend
-  image: offline-ai-platform/backend:${PLATFORM_VERSION:-0.3.0}
+  image: offline-ai-platform/backend:${PLATFORM_VERSION:-0.4.0}
   # Never fetch at start: every image is built or loaded beforehand.
   pull_policy: never
   restart: unless-stopped
@@ -51,7 +51,7 @@ x-backend: &backend
 
 services:
   web:
-    image: offline-ai-platform/web:${PLATFORM_VERSION:-0.3.0}
+    image: offline-ai-platform/web:${PLATFORM_VERSION:-0.4.0}
     pull_policy: never
     build: { context: ., dockerfile: deploy/nginx/Dockerfile }
     restart: unless-stopped
@@ -113,7 +113,7 @@ services:
   # internal network even when the others may reach the host's Ollama, because it opens untrusted files.
   document-worker:
     <<: *backend
-    image: offline-ai-platform/documents:${PLATFORM_VERSION:-0.3.0}
+    image: offline-ai-platform/documents:${PLATFORM_VERSION:-0.4.0}
     build: { context: ./backend, target: documents }
     command: celery -A config worker -Q documents --concurrency ${DOCUMENT_JOB_CONCURRENCY:-2} --loglevel INFO --hostname documents@%h
     volumes: [data:/data]
@@ -134,7 +134,7 @@ services:
   # Runs the embedding and reranking models on the processor, so that the GPU stays free for the
   # language model. It keeps nothing, and only the backend and the index worker can reach it.
   ai-service:
-    image: offline-ai-platform/ai:${PLATFORM_VERSION:-0.3.0}
+    image: offline-ai-platform/ai:${PLATFORM_VERSION:-0.4.0}
     pull_policy: never
     build: { context: ./backend, target: ai }
     restart: unless-stopped

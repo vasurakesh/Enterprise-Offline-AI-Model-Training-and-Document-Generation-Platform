@@ -1,7 +1,7 @@
 """Writes .env with fresh secrets. Runs inside the backend image, so it works the same on Windows
 and Linux:
 
-    docker run --rm --user root -v "${PWD}:/out" offline-ai-platform/backend:0.3.0 \
+    docker run --rm --user root -v "${PWD}:/out" offline-ai-platform/backend:0.4.0 \
         python scripts/init_env.py --ollama host
 """
 

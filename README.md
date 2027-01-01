@@ -4,19 +4,22 @@ A self-hosted platform for managing local language models, organizational knowle
 document generation. It runs entirely on your own machines and needs no internet connection once installed.
 
 The platform is built in eight phases. **Phases 1 (foundation),
-2 (document intelligence) and 3 (retrieval and chat) are what this repository contains now.**
+2 (document intelligence), 3 (retrieval and chat) and 4 (writing styles) are what this repository contains now.**
 
 | Works now | Later phases |
 |---|---|
-| Sign-in, four roles, departments, audit log | Writing-style profiles (4) |
-| Dashboard with live hardware and usage figures | LoRA/QLoRA training (5) |
-| Ollama model list, import, clone, customize, compare, export, delete | Evaluation, GGUF conversion, deployment (6) |
-| Versioned model settings, compatibility check for fine-tuning | Document studio (7) |
-| Document repository: 20 file types, folders, OCR, categories, versions | Hardening (8) |
+| Sign-in, four roles, departments, audit log | LoRA/QLoRA training (5) |
+| Dashboard with live hardware and usage figures | Evaluation, GGUF conversion, deployment (6) |
+| Ollama model list, import, clone, customize, compare, export, delete | Document studio (7) |
+| Versioned model settings, compatibility check for fine-tuning | Hardening (8) |
+| Document repository: 20 file types, folders, OCR, categories, versions | |
 | Knowledge bases, with access by department | |
 | Search by meaning and exact words, with reranking | |
 | AI chat that answers from the documents and cites the page | |
 | Connections between documents: references, replaced versions, names, terms | |
+| Writing styles learned from your documents, with review, approval and versions | |
+| Terminology: approved terms, and suggestions from the documents | |
+| Rewriting, drafting and checking texts in a style, with a comparison of the facts | |
 | Health checks and an offline installation package | |
 
 ## Start it
@@ -24,14 +27,14 @@ The platform is built in eight phases. **Phases 1 (foundation),
 You need Docker with Compose 2.24 or newer. The commands work in PowerShell and in a Linux or macOS shell.
 
 ```
-docker build -t offline-ai-platform/backend:0.3.0 backend
-docker build -t offline-ai-platform/documents:0.3.0 --target documents backend
-docker build -t offline-ai-platform/ai:0.3.0 --target ai backend
-docker build -t offline-ai-platform/web:0.3.0 -f deploy/nginx/Dockerfile .
+docker build -t offline-ai-platform/backend:0.4.0 backend
+docker build -t offline-ai-platform/documents:0.4.0 --target documents backend
+docker build -t offline-ai-platform/ai:0.4.0 --target ai backend
+docker build -t offline-ai-platform/web:0.4.0 -f deploy/nginx/Dockerfile .
 docker pull postgres:17-alpine
 docker pull redis:8-alpine
 docker pull qdrant/qdrant:v1.21.0-unprivileged
-docker run --rm --user root -v "${PWD}:/out" offline-ai-platform/backend:0.3.0 python scripts/init_env.py --ollama host
+docker run --rm --user root -v "${PWD}:/out" offline-ai-platform/backend:0.4.0 python scripts/init_env.py --ollama host
 docker compose up -d
 ```
 
@@ -78,6 +81,7 @@ AI_SERVICE_TEST_URL=http://localhost:8100 uv run pytest -s tests/test_real_retri
 
 This asks the sample collection 22 questions, and some it can't answer, and prints what was found. Add
 `OLLAMA_TEST_URL` and `OLLAMA_TEST_MODEL` and run `tests/test_real_answers.py` to check the answers of a language
-model too. `e2e/retrieval.mjs` tests search and chat in a browser.
+model too. `e2e/retrieval.mjs` tests search and chat in a browser. `e2e/styles.mjs` does it for
+writing styles, with the letters, reports and minutes that `uv run python -m tests.style_samples ../samples/style` creates.
 
 After an API change, run `python manage.py spectacular --file ../docs/openapi.yaml`.
