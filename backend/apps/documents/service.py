@@ -11,6 +11,8 @@ from django.db.models import Max
 from ai.documents.blocks import ExtractionError
 from ai.documents.formats import check_file
 from apps.model_registry.models import Upload
+from apps.retrieval.indexing import request_index
+from apps.retrieval.tasks import forget
 
 from .access import visible_documents
 from .models import Document, DocumentVersion
@@ -136,11 +138,13 @@ def make_current(document, version):
         raise DocumentError("Only a version that was read successfully can be used.")
     document.current_version = version
     document.save(update_fields=["current_version", "updated_at"])
+    request_index(document.pk)
 
 
 @transaction.atomic
 def delete_document(document):
-    versions = list(document.versions.all())
+    versions, document_id = list(document.versions.all()), document.pk
     document.delete()
+    transaction.on_commit(lambda: forget.delay([document_id]))
     # After the commit, so that a rollback can't leave rows without files.
     transaction.on_commit(lambda: [_remove_folder(version) for version in versions])

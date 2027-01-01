@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Enterprise Offline AI Platform API
-  version: 0.2.0
+  version: 0.3.0
 paths:
   /api/v1/audit-log/:
     get:
@@ -106,6 +106,118 @@ paths:
               schema:
                 $ref: '#/components/schemas/Me'
           description: ''
+  /api/v1/conversations/:
+    get:
+      operationId: conversations_list
+      description: The user's own conversations, the most recent first.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - conversations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConversationList'
+          description: ''
+    post:
+      operationId: conversations_create
+      description: The user's own conversations, the most recent first.
+      tags:
+      - conversations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/conversations/{id}/:
+    get:
+      operationId: conversations_retrieve
+      description: The user's own conversations, the most recent first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this conversation.
+        required: true
+      tags:
+      - conversations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+          description: ''
+    patch:
+      operationId: conversations_partial_update
+      description: The user's own conversations, the most recent first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this conversation.
+        required: true
+      tags:
+      - conversations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConversationRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+    delete:
+      operationId: conversations_destroy
+      description: The user's own conversations, the most recent first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this conversation.
+        required: true
+      tags:
+      - conversations
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/dashboard/:
     get:
       operationId: dashboard_retrieve
@@ -682,6 +794,29 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/documents/{id}/connections/:
+    get:
+      operationId: documents_connections_retrieve
+      description: References to and from a document, similar documents, and the names
+        and terms in it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/documents/{id}/reprocess/:
     post:
       operationId: documents_reprocess_create
@@ -995,6 +1130,102 @@ paths:
       description: Choices for the upload and edit forms.
       tags:
       - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/entities/:
+    get:
+      operationId: entities_list
+      description: Names and abbreviations found in the documents the user can open.
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          enum:
+          - name
+          - term
+          type: string
+          minLength: 1
+        description: |-
+          * `name` - Name
+          * `term` - Abbreviation
+      - in: query
+        name: min_documents
+        schema:
+          type: integer
+          minimum: 1
+          default: 2
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      tags:
+      - entities
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEntityList'
+          description: ''
+  /api/v1/entities/{id}/:
+    get:
+      operationId: entities_retrieve
+      description: Names and abbreviations found in the documents the user can open.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this graph entity.
+        required: true
+      tags:
+      - entities
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entity'
+          description: ''
+  /api/v1/entities/{id}/mentions/:
+    get:
+      operationId: entities_mentions_retrieve
+      description: The documents that mention it, with examples.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this graph entity.
+        required: true
+      tags:
+      - entities
       security:
       - cookieAuth: []
       responses:
@@ -1667,6 +1898,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/Role'
           description: ''
+  /api/v1/search/:
+    post:
+      operationId: search_create
+      description: Finds passages in the documents the user can open, by meaning and
+        by exact words.
+      tags:
+      - search
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+          description: ''
+  /api/v1/search-index/:
+    get:
+      operationId: search_index_retrieve
+      description: The state of the search index.
+      tags:
+      - search-index
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: search_index_create
+      description: Builds the index again from the stored documents. Search finds
+        less until it is done.
+      tags:
+      - search-index
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          description: No response body
   /api/v1/system/:
     get:
       operationId: system_retrieve
@@ -2133,6 +2413,67 @@ components:
           maxLength: 2000
       required:
       - name
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        options:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - options
+      - updated_at
+    ConversationDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        options:
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - messages
+      - options
+      - updated_at
+    ConversationRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
     CustomizeRequest:
       type: object
       properties:
@@ -2298,6 +2639,11 @@ components:
             type: object
             additionalProperties: {}
           readOnly: true
+        search_index:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
       required:
       - can_edit
       - category_confidence
@@ -2311,11 +2657,25 @@ components:
       - latest
       - manual_fields
       - owner
+      - search_index
       - shared_department_names
       - source_path
       - title
       - updated_at
       - visibility
+    DocumentCard:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        reference:
+          type: string
+      required:
+      - id
+      - reference
+      - title
     DocumentCreateRequest:
       type: object
       description: Checks where the user may put something.
@@ -2499,6 +2859,36 @@ components:
         * `private` - Only the owner
         * `department` - Department
         * `organization` - Whole organization
+    Entity:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/EntityKindEnum'
+        label:
+          type: string
+          maxLength: 120
+        meaning:
+          type: string
+          maxLength: 300
+        document_count:
+          type: integer
+          readOnly: true
+      required:
+      - document_count
+      - id
+      - kind
+      - label
+    EntityKindEnum:
+      enum:
+      - name
+      - term
+      type: string
+      description: |-
+        * `name` - Name
+        * `term` - Abbreviation
     FlagRequest:
       type: object
       properties:
@@ -2506,6 +2896,76 @@ components:
           type: boolean
       required:
       - value
+    Hit:
+      type: object
+      properties:
+        passage:
+          type: integer
+        document:
+          type: integer
+        title:
+          type: string
+        reference:
+          type: string
+        category:
+          type: string
+        document_date:
+          type: string
+          format: date
+          nullable: true
+        version:
+          type: integer
+        kind:
+          type: string
+        text:
+          type: string
+        section:
+          type: array
+          items:
+            type: string
+        page:
+          type: integer
+          nullable: true
+        page_end:
+          type: integer
+          nullable: true
+        page_kind:
+          type: string
+        position:
+          type: integer
+        relevance:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
+        found_by:
+          type: array
+          items:
+            type: string
+        via:
+          type: string
+        superseded_by:
+          allOf:
+          - $ref: '#/components/schemas/DocumentCard'
+          nullable: true
+      required:
+      - document
+      - document_date
+      - found_by
+      - kind
+      - page
+      - page_end
+      - page_kind
+      - passage
+      - position
+      - reference
+      - relevance
+      - section
+      - superseded_by
+      - text
+      - title
+      - version
+      - via
     ImportRequest:
       type: object
       properties:
@@ -2576,6 +3036,10 @@ components:
           type: integer
           readOnly: true
           default: 0
+        searchable_count:
+          type: integer
+          readOnly: true
+          default: 0
         can_edit:
           type: boolean
           readOnly: true
@@ -2599,6 +3063,7 @@ components:
       - id
       - name
       - ready_count
+      - searchable_count
       - updated_at
     KnowledgeBaseDocumentsRequest:
       type: object
@@ -2738,6 +3203,82 @@ components:
       - role
       - role_name
       - username
+    Message:
+      type: object
+      description: Needs `user` in the context. Sources the reader has lost access
+        to since are reduced to a number.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        content:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/MessageStatusEnum'
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+        intent:
+          type: string
+          readOnly: true
+        sources:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        check_result:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        notices:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        model_name:
+          type: string
+          readOnly: true
+        model_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - check_result
+      - content
+      - created_at
+      - error
+      - id
+      - intent
+      - model_name
+      - model_version
+      - notices
+      - role
+      - sources
+      - status
+    MessageStatusEnum:
+      enum:
+      - running
+      - done
+      - stopped
+      - failed
+      type: string
+      description: |-
+        * `running` - Running
+        * `done` - Done
+        * `stopped` - Stopped
+        * `failed` - Failed
     ModelDetail:
       type: object
       properties:
@@ -3158,6 +3699,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Block'
+    PaginatedConversationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
     PaginatedDocumentListList:
       type: object
       required:
@@ -3181,6 +3745,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DocumentList'
+    PaginatedEntityList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Entity'
     PaginatedModelJobList:
       type: object
       required:
@@ -3248,6 +3835,13 @@ components:
             type: string
             minLength: 1
             maxLength: 100
+    PatchedConversationRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
     PatchedDepartmentRequest:
       type: object
       properties:
@@ -3404,6 +3998,92 @@ components:
       - name
       - permissions
       - slug
+    RoleEnum:
+      enum:
+      - user
+      - assistant
+      type: string
+      description: |-
+        * `user` - User
+        * `assistant` - Assistant
+    SearchRequest:
+      type: object
+      description: Ids of things the user can't see simply match nothing.
+      properties:
+        knowledge_bases:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 100
+        documents:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 100
+        categories:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 100
+        departments:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 100
+        date_from:
+          type: string
+          format: date
+          nullable: true
+        date_to:
+          type: string
+          format: date
+          nullable: true
+        query:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        connections:
+          type: boolean
+          default: false
+        limit:
+          type: integer
+          maximum: 40
+          minimum: 1
+          default: 15
+      required:
+      - query
+    SearchResult:
+      type: object
+      properties:
+        intent:
+          type: string
+        queries:
+          type: array
+          items:
+            type: string
+        searched_documents:
+          type: integer
+        notices:
+          type: array
+          items:
+            type: string
+        ms:
+          type: integer
+        hits:
+          type: array
+          items:
+            $ref: '#/components/schemas/Hit'
+      required:
+      - hits
+      - intent
+      - ms
+      - notices
+      - queries
+      - searched_documents
     ServerFile:
       type: object
       properties:

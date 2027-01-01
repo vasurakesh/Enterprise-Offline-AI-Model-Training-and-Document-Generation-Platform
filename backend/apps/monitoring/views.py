@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.documents.stats import document_stats
+from apps.retrieval.stats import index_stats
 
 from . import dashboard
 from .health import run_checks
@@ -52,6 +53,7 @@ class DashboardView(APIView):
         # Platform-wide usage is for administrators.
         if request.user.can("system.view"):
             data |= {
+                "search_index": index_stats(),
                 "models": dashboard.model_counts(),
                 "imports": dashboard.import_stats(since),
                 "inference": dashboard.inference_stats(since, query.validated_data.get("model")),

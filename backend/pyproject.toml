@@ -1,6 +1,6 @@
 [project]
 name = "eap-backend"
-version = "0.2.0"
+version = "0.3.0"
 description = "Django API for the offline AI training and document generation platform"
 requires-python = ">=3.12"
 dependencies = [
@@ -19,6 +19,7 @@ dependencies = [
   "psutil>=7",
   "nvidia-ml-py>=13.580",
   "uvicorn[standard]>=0.35",
+  "snowballstemmer>=3",
 ]
 
 [dependency-groups]
@@ -32,11 +33,13 @@ documents = [
   "markdown-it-py>=4.4.0",
   "defusedxml>=0.7.1",
 ]
+# Only the AI service installs these. transformers, which fine-tuning needs, does not accept tokenizers 1.0 yet.
+encoder = ["numpy>=2.2", "onnxruntime>=1.24", "starlette>=0.50", "tokenizers>=0.23,<0.24"]
 dev = ["pytest>=8", "pytest-django>=4.11", "pytest-asyncio>=1.0", "daphne>=4.2", "ruff>=0.12"]
 
 [tool.uv]
 package = false
-default-groups = ["dev", "documents"]
+default-groups = ["dev", "documents", "encoder"]
 
 [tool.ruff]
 line-length = 110
@@ -51,6 +54,8 @@ ignore = ["DJ001", "S603"]
 "tests/*" = ["S"]
 "tests/samples.py" = ["S", "E501"]
 "tests/test_extraction.py" = ["S", "E501"]
+"tests/test_retrieval.py" = ["S", "E501"]
+"tests/test_chat.py" = ["S", "E501"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
@@ -58,4 +63,7 @@ python_files = ["test_*.py"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-markers = ["ollama: needs a running Ollama server and a GGUF file (OLLAMA_TEST_URL, OLLAMA_TEST_GGUF)"]
+markers = [
+  "ollama: needs a running Ollama server and a GGUF file (OLLAMA_TEST_URL, OLLAMA_TEST_GGUF)",
+  "encoder: needs the AI service with its real models (AI_SERVICE_TEST_URL)",
+]

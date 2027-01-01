@@ -6,6 +6,7 @@ from ai.documents.blocks import ExtractionError
 from ai.documents.formats import FORMATS, extension
 from apps.accounts.models import Department
 from apps.model_registry.serializers import UploadSerializer
+from apps.retrieval.indexing import request_index
 
 from .access import can_edit_document, can_edit_knowledge_base, placement_error, visible_knowledge_bases
 from .models import Document, DocumentBlock, DocumentCategory, DocumentVersion, KnowledgeBase
@@ -171,6 +172,7 @@ class DocumentSerializer(PlacementMixin, DocumentListSerializer):
     )
     shared_department_names = serializers.SerializerMethodField()
     knowledge_bases = serializers.SerializerMethodField()
+    search_index = serializers.SerializerMethodField()
 
     class Meta(DocumentListSerializer.Meta):
         fields = [
@@ -181,6 +183,7 @@ class DocumentSerializer(PlacementMixin, DocumentListSerializer):
             "shared_departments",
             "shared_department_names",
             "knowledge_bases",
+            "search_index",
         ]
         read_only_fields = [
             "category_confidence",
@@ -199,6 +202,18 @@ class DocumentSerializer(PlacementMixin, DocumentListSerializer):
         bases = visible_knowledge_bases(self.context["request"].user).filter(documents=document)
         return [{"id": base.pk, "name": base.name} for base in bases]
 
+    @extend_schema_field(serializers.DictField(allow_null=True))
+    def get_search_index(self, document):
+        index = getattr(document, "index", None)
+        if index is None:
+            return None
+        return {
+            "status": index.status,
+            "error": index.error,
+            "passages": index.passage_count,
+            "is_partial": index.is_partial,
+        }
+
     def validate(self, attrs):
         return self.check_placement(attrs)
 
@@ -211,7 +226,12 @@ class DocumentSerializer(PlacementMixin, DocumentListSerializer):
                 if name == "category":
                     document.category_confidence, document.category_evidence = None, []
         document.manual_fields = sorted(manual)
-        return super().update(document, validated_data)
+        before = (document.title, document.reference)
+        document = super().update(document, validated_data)
+        # Both are part of every passage, and other documents refer to them.
+        if before != (document.title, document.reference) and document.current_version_id:
+            request_index(document.pk)
+        return document
 
 
 class DocumentCreateSerializer(PlacementMixin, serializers.ModelSerializer):
@@ -300,6 +320,7 @@ class KnowledgeBaseSerializer(PlacementMixin, serializers.ModelSerializer):
     created_by = serializers.CharField(source="created_by.username", read_only=True)
     document_count = serializers.IntegerField(read_only=True, default=0)
     ready_count = serializers.IntegerField(read_only=True, default=0)
+    searchable_count = serializers.IntegerField(read_only=True, default=0)
     can_edit = serializers.SerializerMethodField()
 
     class Meta:
@@ -315,6 +336,7 @@ class KnowledgeBaseSerializer(PlacementMixin, serializers.ModelSerializer):
             "shared_departments",
             "document_count",
             "ready_count",
+            "searchable_count",
             "can_edit",
             "created_by",
             "created_at",

@@ -206,7 +206,7 @@ class DocumentViewSet(
 
     def get_queryset(self):
         queryset = visible_documents(self.request.user).select_related(
-            "category", "department", "owner", "latest_version", "current_version"
+            "category", "department", "owner", "latest_version", "current_version", "index"
         )
         if self.action == "list":
             query = DocumentQuery(data=self.request.query_params)
@@ -416,6 +416,7 @@ class KnowledgeBaseViewSet(TranslateErrors, viewsets.ModelViewSet):
             .annotate(
                 document_count=Count("documents", filter=mine),
                 ready_count=Count("documents", filter=mine & Q(documents__current_version__isnull=False)),
+                searchable_count=Count("documents", filter=mine & Q(documents__index__status="ready")),
             )
         )
 

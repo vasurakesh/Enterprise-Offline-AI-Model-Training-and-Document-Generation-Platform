@@ -15,6 +15,7 @@ def document_stats(user) -> dict:
         total=Count("id"),
         processed=Count("id", filter=Q(current_version__isnull=False)),
         processing=Count("id", filter=Q(latest_version__status__in=BUSY)),
+        searchable=Count("id", filter=Q(index__status="ready")),
         failed=Count("id", filter=Q(latest_version__status=Status.FAILED)),
         words=Sum("current_version__word_count", default=0),
         storage_bytes=Sum("latest_version__size_bytes", default=0),

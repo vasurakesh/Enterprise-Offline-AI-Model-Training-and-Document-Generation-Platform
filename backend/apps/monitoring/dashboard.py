@@ -21,7 +21,6 @@ SYSTEM_RANGES = {
 # Figures the specification asks for that need a later phase. The dashboard names them instead of
 # showing zeros that look like measurements.
 PLANNED = [
-    {"key": "vectors", "label": "Vector database", "phase": 3},
     {"key": "training", "label": "Training jobs", "phase": 5},
     {"key": "generation", "label": "Generated documents", "phase": 7},
 ]

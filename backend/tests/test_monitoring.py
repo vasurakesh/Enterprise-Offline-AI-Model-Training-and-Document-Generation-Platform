@@ -48,6 +48,7 @@ def test_dashboard_scopes_numbers_to_the_role(api):
         )
     data = admin.get(f"{V1}/dashboard/", {"range": "24h"}).data
     assert data["models"]["installed"] == 2
+    assert data["search_index"]["indexed"] == 0 and data["search_index"]["vectors"] is None
     assert data["inference"]["totals"]["output_tokens"] == 15
     assert data["inference"]["by_model"][0]["tokens_per_second"] == 20
     filtered = admin.get(f"{V1}/dashboard/", {"model": second.pk}).data
@@ -61,8 +62,8 @@ def test_dashboard_scopes_numbers_to_the_role(api):
     }
 
 
-def test_health_reports_each_service(api, ollama, capsys, monkeypatch):
-    workers = [{"documents@abc": {"ok": "pong"}}]
+def test_health_reports_each_service(api, ollama, capsys, monkeypatch, search_services):
+    workers = [{"documents@abc": {"ok": "pong"}}, {"index@abc": {"ok": "pong"}}]
     monkeypatch.setattr(health.celery.control, "ping", lambda timeout: workers)
     tasks.sample_system()
     report = api("ai_admin").get(f"{V1}/health/")
@@ -74,7 +75,10 @@ def test_health_reports_each_service(api, ollama, capsys, monkeypatch):
     ollama.down = False
     workers.clear()
     report = api("ai_admin").get(f"{V1}/health/")
-    assert [c["key"] for c in report.data["checks"] if c["state"] == "failed"] == ["document_worker"]
+    assert [c["key"] for c in report.data["checks"] if c["state"] == "failed"] == [
+        "document_worker",
+        "index_worker",
+    ]
     with pytest.raises(SystemExit):
         call_command("healthcheck")
     assert "FAILED" in capsys.readouterr().out

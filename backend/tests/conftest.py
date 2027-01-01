@@ -1,20 +1,29 @@
 import hashlib
 import json
 import struct
+import uuid
+import zlib
 
 import httpx
 import pytest
 from rest_framework.test import APIClient
 
 from ai.ollama import OllamaClient
+from ai.retrieval.client import ModelInfo, ServiceError
+from ai.retrieval.keywords import terms
+from ai.retrieval.qdrant import QdrantClient
 from apps.accounts.management.commands.bootstrap import seed_roles
 from apps.accounts.models import Role, User
 
 PASSWORD = "Correct-Horse-9-Battery"
 
 
+def _no_service():
+    raise ServiceError("This test does not use the search services.")
+
+
 @pytest.fixture(autouse=True)
-def environment(settings, tmp_path):
+def environment(settings, tmp_path, monkeypatch):
     settings.DATA_DIR = tmp_path / "data"
     settings.UPLOAD_DIR = settings.DATA_DIR / "uploads"
     settings.CHECKPOINT_DIR = settings.DATA_DIR / "checkpoints"
@@ -26,6 +35,8 @@ def environment(settings, tmp_path):
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
     for folder in (settings.DATA_DIR, settings.MODEL_IMPORT_DIR, settings.OLLAMA_MODELS_DIR / "blobs"):
         folder.mkdir(parents=True)
+    monkeypatch.setattr("apps.retrieval.services.encoder", _no_service)
+    monkeypatch.setattr("apps.retrieval.services.vectors", _no_service)
     from django.core.cache import cache
 
     from config.celery import app
@@ -190,3 +201,47 @@ def ollama(monkeypatch, settings, environment):
         lambda timeout=30: OllamaClient("http://ollama", transport=httpx.MockTransport(fake)),
     )
     return fake
+
+
+class FakeEncoder:
+    """Vectors and scores made from the words themselves, so that results can be predicted."""
+
+    DIMENSIONS = 512
+
+    def __init__(self, name):
+        self.name, self.down, self.calls = name, set(), []
+
+    def _check(self, part):
+        self.calls.append(part)
+        if part in self.down:
+            raise ServiceError("down")
+
+    def info(self):
+        self._check("info")
+        return ModelInfo(self.name, self.DIMENSIONS, "words", min_similarity=2, min_relevance=0.3)
+
+    def embed(self, texts, kind):
+        self._check("embed")
+        vectors = []
+        for text in texts:
+            vector = [0.0] * self.DIMENSIONS
+            for term in terms(text):
+                vector[zlib.crc32(term.encode()) % self.DIMENSIONS] += 1.0
+            vectors.append(vector if any(vector) else [1.0] * self.DIMENSIONS)
+        return vectors
+
+    def rerank(self, pairs):
+        """The share of the question's words that the passage contains."""
+        self._check("rerank")
+        return [len(set(terms(q)) & set(terms(t))) / max(1, len(set(terms(q)))) for q, t in pairs]
+
+
+@pytest.fixture
+def search_services(monkeypatch, settings, environment):
+    """A predictable encoder and a real Qdrant, with a collection of its own."""
+    encoder = FakeEncoder(f"test-{uuid.uuid4().hex[:8]}")
+    vectors = QdrantClient(settings.QDRANT_URL)
+    monkeypatch.setattr("apps.retrieval.services.encoder", lambda: encoder)
+    monkeypatch.setattr("apps.retrieval.services.vectors", lambda: vectors)
+    yield encoder
+    vectors.drop_collection(encoder.info().collection)

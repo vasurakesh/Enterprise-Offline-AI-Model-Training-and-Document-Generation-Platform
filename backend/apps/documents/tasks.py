@@ -15,6 +15,7 @@ from ai.documents.metadata import find_date, find_details
 from ai.documents.runner import run_extraction
 from apps.audit.service import record
 from apps.monitoring.events import publish
+from apps.retrieval.indexing import request_index
 
 from .models import Document, DocumentBlock, DocumentCategory, DocumentVersion
 
@@ -152,6 +153,8 @@ def save_content(version: DocumentVersion, content: Extraction, output):
     if document.current_version_id == version.pk:
         _describe(document, version, content)
     document.save()
+    if document.current_version_id == version.pk:
+        request_index(document.pk)
 
     shutil.rmtree(version.derived, ignore_errors=True)
     output.rename(version.derived)
