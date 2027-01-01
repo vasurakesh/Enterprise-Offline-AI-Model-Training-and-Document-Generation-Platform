@@ -54,12 +54,18 @@ class HitSerializer(serializers.Serializer):
     page_kind = serializers.CharField(source="passage.version.page_kind")
     position = serializers.IntegerField(source="passage.first_block")
     relevance = serializers.SerializerMethodField()
+    # Whether an answer could rest on it. The others only come nearest. Null without the reranking model.
+    is_relevant = serializers.SerializerMethodField()
     found_by = serializers.ListField(child=serializers.CharField())
     via = serializers.CharField()
     superseded_by = DocumentCardSerializer(allow_null=True)
 
     def get_relevance(self, hit: Hit) -> float | None:
         return None if hit.relevance is None else round(hit.relevance, 4)
+
+    def get_is_relevant(self, hit: Hit) -> bool | None:
+        relevant = self.context.get("relevant")
+        return None if relevant is None else hit.passage.pk in relevant
 
 
 class SearchResultSerializer(serializers.Serializer):

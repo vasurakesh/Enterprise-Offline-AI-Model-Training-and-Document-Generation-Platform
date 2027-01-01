@@ -7,10 +7,16 @@ flowchart LR
   D --> P[(PostgreSQL)]
   D --> R[(Redis)]
   D --> O[Ollama]
+  D --> V[(Qdrant)]
+  D --> A[ai-service: embeddings, reranking]
   R --> W[worker: short tasks]
   R --> M[model-worker: imports]
   R --> X[document-worker: text extraction, OCR]
   X --> P
+  R --> I[index-worker: passages, search index]
+  I --> P
+  I --> V
+  I --> A
   S[scheduler] --> R
   W --> P
   M --> P
@@ -24,6 +30,9 @@ flowchart LR
 |---|---|
 | `backend/ai` | Ollama client, file-format readers, compatibility rules. No Django imports, so the training and retrieval services of later phases can reuse it |
 | `backend/ai/documents` | Readers for each file type, OCR, classification rules, and the process that runs them |
+| `backend/ai/retrieval` | Passages, BM25 weights, embedding and reranking service, Qdrant client, question planning, citation check |
+| `backend/apps/retrieval` | The index, search, and connections between documents |
+| `backend/apps/chat` | Conversations, the choice of sources, and the answer |
 | `backend/apps/documents` | Documents, versions, categories, knowledge bases, and in `access.py` who may see what |
 | `backend/apps/accounts` | Users, roles, permissions, departments, sign-in |
 | `backend/apps/audit` | The audit log |
@@ -73,10 +82,10 @@ flowchart LR
 ```
 
 **One result for every format.** Each reader produces the same blocks: heading, paragraph, list item, table, image or
-note, with page and section. Phase 3 can build passages and citations from them without knowing the format.
+note, with page and section. Passages and citations are built from them without knowing the format.
 
 **One place decides access.** `documents/access.py` is the only code that says who sees a document. Lists, files,
-page pictures, counts and knowledge bases all start from it, and retrieval has to as well. A knowledge base never widens
+page pictures, counts, knowledge bases, search and chat all start from it. A knowledge base never widens
 access: a reader sees only the documents in it that they could open anyway. A duplicate is only reported
 when the uploader can see the other copy.
 
@@ -92,15 +101,55 @@ and can show its evidence. A person's choice always wins, also after processing 
 
 **A new version replaces the old one only after it was read successfully.** Earlier versions stay available.
 
-**Passages for search are not cut yet.** Their best size depends on the embedding model, so that step, embeddings and
-both indexes belong to phase 3.
+## Search and chat
+
+```mermaid
+flowchart LR
+  Q[Question] --> P[Plan: kind of question, parts] --> H[Search by meaning and by words]
+  H --> F[Merge ranks] --> G[Follow connections, when asked] --> J[Rerank] --> C[Choose sources]
+  C --> L[Language model] --> K[Check citations]
+```
+
+**Small passages are searched, whole sections are read.** A passage has about 220 tokens, so that its vector stands for
+one thought. The model gets the section around it. Title, reference and section name are indexed with each passage.
+
+**Two searches in one database.** Qdrant holds a vector for the meaning and a sparse vector with BM25 weights for the
+words, so document numbers and names are found exactly. Both result lists are merged by rank, and a reranking model
+then compares the question with each passage. Its score also decides whether the documents answer the question at all.
+If nothing is relevant, the language model is not asked, because it could only make something up.
+
+**The database decides who sees what.** Every search starts from the documents the user can open, and the passages are
+loaded from PostgreSQL through the same rule again. Qdrant stores vectors and document numbers, no text and no
+permissions, so a change of access works at once. Saved answers hide sources that the reader has lost access to.
+
+**Connections come from the text, by rule.** References to document numbers ("supersedes HR/POL/2023/4"), names and
+abbreviations are found with patterns and stored in PostgreSQL. This gives the same result every time and shows the
+sentence it came from. When a replaced document and its successor both answer a question, only the successor is used,
+unless the question is about the past or names the old one.
+
+**Citations are checked after the answer.** Each sentence is compared with its sources by words and numbers. Source
+numbers that don't exist are removed, missing ones are added where a source clearly says the same, and the reader is
+told about figures and sentences that no source supports. This catches invented facts, not every wrong conclusion.
+
+**The AI service runs on the processor.** The two models are small, and the GPU stays free for the language model. ONNX
+Runtime runs the same models as Sentence Transformers without PyTorch, which keeps the image several times smaller. Its
+reporting to Microsoft is switched off, and the service has no route out.
+
+**The work list is in PostgreSQL.** A document is marked when it has to be indexed, and a check each minute picks up
+what was missed: after an upgrade, a restart, a change of the embedding model, or a restored backup.
+
+**Quality was measured.** On the sample collection, the answer was among the sources for 22 of 22 questions with the
+English models, and for 20 of 22 with the multilingual ones. This collection is small, so test with your own documents.
 
 ## Left out on purpose
 
 - **Apache Tika, Unstructured and Pandas**: PyMuPDF, python-docx, openpyxl, python-pptx and LibreOffice cover every
   required format and keep more structure. Tika would add a Java server.
-- **Qdrant, an orchestration service and a training service** arrive with the phases that use them. The dashboard
-  names those figures as planned instead of showing zeros.
+- **A training service** arrives with phase 5. The dashboard names its figures as planned instead of showing zeros.
+- **LangChain and LlamaIndex**: the steps from question to answer are a few hundred lines, and access checks and citations
+  need control over each of them.
+- **A graph database**: connections are followed for one or two steps, which PostgreSQL does well.
+- **Finding connections with a language model**: it would take minutes per document without a GPU and invent some of them.
 - **Tailwind CSS**: Ant Design covers the interface, and two styling systems would overlap.
 - **A separate frontend container**: Nginx serves the built files itself.
 
@@ -108,6 +157,14 @@ both indexes belong to phase 3.
 
 - The prompt endpoint `POST /api/v1/models/{id}/generate/` streams JSON lines and is not in `openapi.yaml`. Its body
   is `{"prompt": "...", "system_prompt": "...", "parameters": {}}`; only model administrators may send the last two.
+- `POST /api/v1/conversations/{id}/ask/` streams JSON lines too. Its body is `{"content": "...", "mode": "documents",
+  "thorough": false, "model": null, "knowledge_bases": [], "documents": []}`; the last line holds the checked answer.
+- Only the version in use of a document can be searched.
+- A summary of a document that is longer than the model's context uses parts at even distances, and says so.
+- The rules for the kind of question, names and abbreviations are made for English. Other languages are searched by
+  meaning and words.
+- Word rarity for BM25 is counted over all documents, not only those the user can open.
+- Small language models (below about 7B) follow the rules for sources less reliably. The citation check shows it.
 - Split GGUF files must be merged before import.
 - Tables are found in PDFs only when they have drawn lines. In scans, tables are read as plain text.
 - An Excel file written by a program and never opened in Excel has no saved results, so its formulas are shown instead.

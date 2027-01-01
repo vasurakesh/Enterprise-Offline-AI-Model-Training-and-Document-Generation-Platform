@@ -1,8 +1,13 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 
-from .models import Conversation
+from .models import Conversation, Message
 from .serializers import ConversationDetailSerializer, ConversationSerializer
+
+LONGEST_ANSWER = timedelta(hours=1)
 
 
 class ConversationViewSet(viewsets.ModelViewSet):
@@ -24,6 +29,12 @@ class ConversationViewSet(viewsets.ModelViewSet):
 
     @extend_schema(responses=ConversationDetailSerializer)
     def retrieve(self, request, *args, **kwargs):
+        # An answer that a restart of the server cut off would otherwise look unfinished for ever.
+        Message.objects.filter(
+            conversation__user=request.user,
+            status=Message.Status.RUNNING,
+            created_at__lt=timezone.now() - LONGEST_ANSWER,
+        ).update(status=Message.Status.STOPPED)
         return super().retrieve(request, *args, **kwargs)
 
     def perform_create(self, serializer):

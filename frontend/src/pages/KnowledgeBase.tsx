@@ -1,10 +1,10 @@
-import { PlusOutlined, UploadOutlined } from "@ant-design/icons";
+import { MessageOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import { App, Button, Modal, Result, Skeleton, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api/client";
-import { useAction, useDocuments } from "../api/hooks";
+import { useAction, useCan, useDocuments } from "../api/hooks";
 import type { KnowledgeBase } from "../api/types";
 import { LoadError, PageHeader } from "../components/common";
 import { DocumentTable, SearchBox } from "../components/documents";
@@ -15,6 +15,7 @@ const REFRESH = ["knowledge-bases", "documents", "document"];
 export function KnowledgeBasePage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
+  const can = useCan();
   const { modal } = App.useApp();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -40,16 +41,23 @@ export function KnowledgeBasePage() {
     return <Result status="404" title="This knowledge base does not exist, or you don't have access to it" extra={<Link to="/knowledge-bases">All knowledge bases</Link>} />;
   if (base.error) return <LoadError error={base.error} retry={() => void base.refetch()} />;
   if (!base.data) return <Skeleton active />;
-  const { name, description, kind, can_edit, document_count, ready_count } = base.data;
+  const { name, description, kind, can_edit, document_count, ready_count, searchable_count } = base.data;
   const unread = document_count - ready_count;
+  const preparing = ready_count - searchable_count;
 
   return (
     <div className="stack">
       <PageHeader
         title={name}
-        note={`${KIND[kind]} · ${audience(base.data)} · ${documentCount(document_count)}${unread ? `, ${unread} not read yet` : ""}`}
+        note={`${KIND[kind]} · ${audience(base.data)} · ${documentCount(document_count)}${unread ? `, ${unread} not read yet` : ""}${preparing > 0 ? `, ${preparing} not searchable yet` : ""}`}
         actions={
-          can_edit && (
+          <>
+            {can("models.use") && searchable_count > 0 && (
+              <Button icon={<MessageOutlined />} onClick={() => navigate(`/chat?knowledge_base=${id}`)}>
+                Ask about these documents
+              </Button>
+            )}
+          {can_edit && (
             <>
               <Button type="primary" icon={<PlusOutlined />} onClick={() => setDialog("add")}>
                 Add documents
@@ -73,7 +81,8 @@ export function KnowledgeBasePage() {
                 Delete
               </Button>
             </>
-          )
+          )}
+          </>
         }
       />
       {description && <Typography.Paragraph style={{ margin: 0 }}>{description}</Typography.Paragraph>}

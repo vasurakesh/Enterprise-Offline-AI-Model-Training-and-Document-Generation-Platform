@@ -48,6 +48,17 @@ export function DashboardPage() {
                 <Tile title="Installed in Ollama" value={data.models.installed} note={`${data.models.active} active`} />
                 <Tile title="Training checkpoints" value={data.models.checkpoints} note={`${data.models.adapters} adapters`} />
                 <Tile title="Fine-tuned models" value={data.models.fine_tuned} note="Training starts in phase 5" />
+                {data.search_index && (
+                  <Tile
+                    title="Vector database"
+                    value={data.search_index.vectors}
+                    note={
+                      data.search_index.vectors === null
+                        ? "Does not answer"
+                        : [`passages of ${number(data.search_index.indexed)} documents`, data.search_index.waiting && `${number(data.search_index.waiting)} waiting`, data.search_index.failed && `${number(data.search_index.failed)} failed`].filter(Boolean).join(", ")
+                    }
+                  />
+                )}
               </>
             )}
           </div>
@@ -168,6 +179,7 @@ function Documents({ stats }: { stats: DocumentStats }) {
               <Statistic title="Processed" value={number(stats.processed)} />
               <Typography.Text type="secondary">{notes.join(", ")}</Typography.Text>
             </div>
+            <Statistic title="Searchable" value={number(stats.searchable)} />
             <Statistic title="Knowledge bases" value={number(stats.knowledge_bases)} />
             <Statistic title="Words read" value={number(stats.words)} />
             <Statistic title="File size" value={bytes(stats.storage_bytes)} />

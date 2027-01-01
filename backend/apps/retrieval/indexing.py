@@ -99,8 +99,13 @@ def _finish(index, **values) -> bool:
 
 def queue_outdated() -> int:
     """Finds documents that were never indexed, were indexed with another model, or whose worker died."""
-    model = services.model_info().embedding
+    info = services.model_info()
+    model = info.embedding
     now = timezone.now()
+    filled = DocumentIndex.objects.filter(status=Status.READY, embedding_model=model, passage_count__gt=0)
+    if filled.exists() and not services.vectors().count(info.collection):
+        # The vectors are gone, for example after the database was restored on a new machine.
+        filled.update(status=Status.QUEUED, revision=F("revision") + 1, updated_at=now)
     missing = Document.objects.filter(current_version__isnull=False, index=None).values_list("pk", flat=True)
     rows = [DocumentIndex(document_id=pk) for pk in missing]
     DocumentIndex.objects.bulk_create(rows, ignore_conflicts=True, batch_size=500)

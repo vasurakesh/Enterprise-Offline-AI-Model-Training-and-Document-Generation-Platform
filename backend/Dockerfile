@@ -33,6 +33,36 @@ RUN python -m compileall -q ai apps config
 USER app
 CMD ["celery", "-A", "config", "worker", "-Q", "documents", "--concurrency", "2", "--hostname", "documents@%h"]
 
+# The models for search, each checked against its SHA-256. Only this step needs huggingface.co.
+# MODELS is english (225 MB) or multilingual (975 MB, for documents in Hindi and about 100 other languages).
+FROM python:3.12-slim AS search-models
+ARG MODELS=english
+WORKDIR /build
+COPY ai/__init__.py ai/
+COPY ai/retrieval/__init__.py ai/retrieval/catalog.py ai/retrieval/fetch.py ai/retrieval/
+RUN --mount=type=secret,id=extra_ca \
+    if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
+    python -m ai.retrieval.fetch "$MODELS" /models
+
+# The AI service: turns text into vectors and judges search results. Build it with --target ai.
+# It has no Django, no secrets and no access to the database.
+FROM python:3.12-slim AS ai
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH=/app/.venv/bin:$PATH MODEL_DIR=/models \
+    ORT_DISABLE_TELEMETRY=1
+RUN useradd --uid 10001 --create-home app
+WORKDIR /app
+COPY --from=dependencies /usr/local/bin/uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=secret,id=extra_ca \
+    if [ -s /run/secrets/extra_ca ]; then export SSL_CERT_FILE=/run/secrets/extra_ca; fi; \
+    uv sync --frozen --only-group encoder --no-cache --python /usr/local/bin/python
+COPY --from=search-models /models /models
+COPY ai ai
+RUN python -m compileall -q ai
+USER app
+EXPOSE 8100
+CMD ["uvicorn", "ai.retrieval.server:app", "--host", "0.0.0.0", "--port", "8100", "--no-access-log"]
+
 FROM python:3.12-slim AS backend
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH=/app/.venv/bin:$PATH
 RUN useradd --uid 10001 --create-home app \

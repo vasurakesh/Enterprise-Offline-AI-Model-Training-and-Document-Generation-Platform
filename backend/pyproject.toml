@@ -34,7 +34,14 @@ documents = [
   "defusedxml>=0.7.1",
 ]
 # Only the AI service installs these. transformers, which fine-tuning needs, does not accept tokenizers 1.0 yet.
-encoder = ["numpy>=2.2", "onnxruntime>=1.24", "starlette>=0.50", "tokenizers>=0.23,<0.24"]
+encoder = [
+  "numpy>=2.2",
+  "onnxruntime>=1.24",
+  "pydantic>=2.11",
+  "starlette>=0.50",
+  "tokenizers>=0.23,<0.24",
+  "uvicorn[standard]>=0.35",
+]
 dev = ["pytest>=8", "pytest-django>=4.11", "pytest-asyncio>=1.0", "daphne>=4.2", "ruff>=0.12"]
 
 [tool.uv]

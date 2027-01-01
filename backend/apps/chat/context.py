@@ -16,7 +16,7 @@ from apps.retrieval.search import Hit, Result, Scope
 MAX_SOURCES = 8
 OVERHEAD = 400  # instructions, source headings and the chat template
 _about_the_past = re.compile(
-    r"\b((19|20)\d\d|old|older|previous(ly)?|earlier|former(ly)?|before|was|were|did|used to|history|"
+    r"\b((19|20)\d\d|old|older|previous(ly)?|earlier|former(ly)?|was|were|used to|history|"
     r"superseded|replaced|changed?)\b",
     re.IGNORECASE,
 )

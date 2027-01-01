@@ -1,11 +1,15 @@
 """Runs the embedding and reranking models with ONNX Runtime."""
 
 import json
+import os
 from pathlib import Path
 
-import numpy as np
-import onnxruntime
-from tokenizers import Tokenizer
+# The official builds of ONNX Runtime report to Microsoft unless this is set before the import.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
+import numpy as np  # noqa: E402
+import onnxruntime  # noqa: E402
+from tokenizers import Tokenizer  # noqa: E402
 
 MAX_TOKENS = 512
 

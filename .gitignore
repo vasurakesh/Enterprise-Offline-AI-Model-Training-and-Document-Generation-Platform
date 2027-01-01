@@ -10,3 +10,5 @@ frontend/dist/
 /imports/*
 !/imports/README.md
 *.log
+/models/
+/samples/

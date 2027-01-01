@@ -685,8 +685,10 @@ documents = [
 encoder = [
     { name = "numpy" },
     { name = "onnxruntime" },
+    { name = "pydantic" },
     { name = "starlette" },
     { name = "tokenizers" },
+    { name = "uvicorn", extra = ["standard"] },
 ]
 
 [package.metadata]
@@ -729,8 +731,10 @@ documents = [
 encoder = [
     { name = "numpy", specifier = ">=2.2" },
     { name = "onnxruntime", specifier = ">=1.24" },
+    { name = "pydantic", specifier = ">=2.11" },
     { name = "starlette", specifier = ">=0.50" },
     { name = "tokenizers", specifier = ">=0.23,<0.24" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.35" },
 ]
 
 [[package]]

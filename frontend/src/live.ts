@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import type { DocumentRow, DocumentStatus, ModelJob, Page, SystemData, SystemSample } from "./api/types";
+import type { DocumentDetail, DocumentRow, DocumentStatus, IndexStatus, ModelJob, Page, SystemData, SystemSample } from "./api/types";
 
 interface DocumentProgress {
   id: number;
@@ -10,7 +10,14 @@ interface DocumentProgress {
   progress: number;
 }
 
+interface IndexProgress {
+  id: number;
+  status: IndexStatus;
+  passages: number;
+}
+
 type LiveEvent =
+  | { type: "document_index"; data: IndexProgress }
   | { type: "document"; data: DocumentProgress }
   | { type: "system_sample"; data: SystemSample }
   | { type: "model_job"; data: ModelJob }
@@ -24,11 +31,21 @@ function applyDocument(client: QueryClient, { id, version, ...change }: Document
   client.setQueriesData<Page<DocumentRow>>({ queryKey: ["documents"] }, (old) => old && { ...old, results: old.results.map(update) });
   client.setQueryData<DocumentRow>(["document", id], (old) => old && update(old));
   if (change.status !== "ready" && change.status !== "failed") return;
-  // Many documents can finish together, so the lists are loaded again at most once a second.
+  reloadLists(client);
+}
+
+/** Many documents can finish together, so the lists are loaded again at most once a second. */
+function reloadLists(client: QueryClient) {
   refresh ??= setTimeout(() => {
     refresh = undefined;
-    for (const key of ["documents", "document", "document-versions", "knowledge-bases"]) void client.invalidateQueries({ queryKey: [key] });
+    for (const key of ["documents", "document", "document-versions", "knowledge-bases", "search-index", "connections"])
+      void client.invalidateQueries({ queryKey: [key] });
   }, 1000);
+}
+
+function applyIndex(client: QueryClient, { id, status, passages }: IndexProgress) {
+  client.setQueryData<DocumentDetail>(["document", id], (old) => old && { ...old, search_index: { error: "", is_partial: false, ...old.search_index, status, passages } });
+  if (status === "ready" || status === "failed") reloadLists(client);
 }
 
 export function applyEvent(client: QueryClient, event: LiveEvent) {
@@ -45,6 +62,8 @@ export function applyEvent(client: QueryClient, event: LiveEvent) {
     if (job.status === "succeeded") void client.invalidateQueries({ queryKey: ["models"] });
   } else if (event.type === "document") {
     applyDocument(client, event.data);
+  } else if (event.type === "document_index") {
+    applyIndex(client, event.data);
   } else {
     void client.invalidateQueries({ queryKey: ["models"] });
   }

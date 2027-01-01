@@ -92,6 +92,7 @@ def test_search_finds_the_passage_with_its_place(staff, write, api):
     assert (hit["title"], hit["section"], hit["page"]) == ("Leave rules", ["Annual leave"], 1)
     assert hit["text"] == "Staff receive thirty days." and hit["position"] == 1
     assert set(hit["found_by"]) == {"meaning", "words"} and hit["relevance"] > 0.5
+    assert hit["is_relevant"] is True
     assert response.data["searched_documents"] == 2 and not response.data["notices"]
 
 
@@ -254,6 +255,9 @@ def test_rebuild_and_status(staff, write, api, search_services, django_capture_o
     write(staff["root"], "Notes", "The valve is open.")
     services.vectors().drop_collection(services.model_info().collection)
     assert found(staff["it"], "another valve") == []
+    tasks.check()  # as after restoring the database without the vectors
+    assert found(staff["it"], "a third valve") == ["Notes"]
+    services.vectors().drop_collection(services.model_info().collection)
     client = api("ai_admin")
     assert api("it").post(f"{V1}/search-index/").status_code == 403
     assert client.post(f"{V1}/search-index/").status_code == 202

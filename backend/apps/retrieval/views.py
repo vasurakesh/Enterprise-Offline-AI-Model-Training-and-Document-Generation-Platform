@@ -44,7 +44,8 @@ class SearchView(APIView):
             )
         except ServiceError as exc:
             raise SearchUnavailable from exc
-        return Response(SearchResultSerializer(result).data)
+        relevant = {hit.passage.pk for hit in result.relevant()} if result.is_judged else None
+        return Response(SearchResultSerializer(result, context={"relevant": relevant}).data)
 
 
 class DocumentConnectionsView(APIView):

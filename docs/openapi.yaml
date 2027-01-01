@@ -2938,6 +2938,10 @@ components:
           format: double
           nullable: true
           readOnly: true
+        is_relevant:
+          type: boolean
+          nullable: true
+          readOnly: true
         found_by:
           type: array
           items:
@@ -2952,6 +2956,7 @@ components:
       - document
       - document_date
       - found_by
+      - is_relevant
       - kind
       - page
       - page_end

@@ -60,7 +60,8 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
     path,
     body === undefined ? {} : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } },
   );
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  const text = await response.text(); // empty for 202 and 204
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export const api = {

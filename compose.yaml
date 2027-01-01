@@ -9,7 +9,7 @@ x-logging: &logging
   options: { max-size: 20m, max-file: "5" }
 
 x-backend: &backend
-  image: offline-ai-platform/backend:${PLATFORM_VERSION:-0.2.0}
+  image: offline-ai-platform/backend:${PLATFORM_VERSION:-0.3.0}
   # Never fetch at start: every image is built or loaded beforehand.
   pull_policy: never
   restart: unless-stopped
@@ -33,6 +33,9 @@ x-backend: &backend
     DOCUMENT_MEMORY_GB: ${DOCUMENT_MEMORY_GB:-4}
     DOCUMENT_MAX_PAGES: ${DOCUMENT_MAX_PAGES:-2000}
     OCR_LANGUAGES: ${OCR_LANGUAGES:-eng}
+    ANSWER_CONTEXT_TOKENS: ${ANSWER_CONTEXT_TOKENS:-8192}
+    ANSWER_MAX_TOKENS: ${ANSWER_MAX_TOKENS:-1024}
+    MAX_PASSAGES_PER_DOCUMENT: ${MAX_PASSAGES_PER_DOCUMENT:-20000}
     MAX_UPLOAD_GB: ${MAX_UPLOAD_GB:-200}
     MIN_FREE_DISK_GB: ${MIN_FREE_DISK_GB:-5}
     SESSION_HOURS: ${SESSION_HOURS:-8}
@@ -48,7 +51,7 @@ x-backend: &backend
 
 services:
   web:
-    image: offline-ai-platform/web:${PLATFORM_VERSION:-0.2.0}
+    image: offline-ai-platform/web:${PLATFORM_VERSION:-0.3.0}
     pull_policy: never
     build: { context: ., dockerfile: deploy/nginx/Dockerfile }
     restart: unless-stopped
@@ -77,6 +80,7 @@ services:
 
   backend:
     <<: *backend
+    networks: [internal, retrieval]
     healthcheck:
       test:
         - CMD
@@ -109,13 +113,70 @@ services:
   # internal network even when the others may reach the host's Ollama, because it opens untrusted files.
   document-worker:
     <<: *backend
-    image: offline-ai-platform/documents:${PLATFORM_VERSION:-0.2.0}
+    image: offline-ai-platform/documents:${PLATFORM_VERSION:-0.3.0}
     build: { context: ./backend, target: documents }
     command: celery -A config worker -Q documents --concurrency ${DOCUMENT_JOB_CONCURRENCY:-2} --loglevel INFO --hostname documents@%h
     volumes: [data:/data]
     healthcheck:
       <<: *worker-health
       test: ["CMD-SHELL", "celery -A config inspect ping -d documents@$$HOSTNAME -t 10 >/dev/null"]
+
+  # Splits documents into passages and keeps the search index up to date. Its work list is in PostgreSQL.
+  index-worker:
+    <<: *backend
+    networks: [internal, retrieval]
+    command: celery -A config worker -Q index --concurrency 1 --loglevel INFO --hostname index@%h
+    volumes: [data:/data]
+    healthcheck:
+      <<: *worker-health
+      test: ["CMD-SHELL", "celery -A config inspect ping -d index@$$HOSTNAME -t 10 >/dev/null"]
+
+  # Runs the embedding and reranking models on the processor, so that the GPU stays free for the
+  # language model. It keeps nothing, and only the backend and the index worker can reach it.
+  ai-service:
+    image: offline-ai-platform/ai:${PLATFORM_VERSION:-0.3.0}
+    pull_policy: never
+    build: { context: ./backend, target: ai }
+    restart: unless-stopped
+    logging: *logging
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [retrieval]
+    environment:
+      # Processor threads. 0 uses every core.
+      AI_THREADS: ${AI_THREADS:-0}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8100/info', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+
+  # The vector database. It has no password, so only the backend and the index worker share its network.
+  # It holds vectors and document numbers, no text, and can be built again from PostgreSQL.
+  qdrant:
+    image: qdrant/qdrant:v1.21.0-unprivileged
+    pull_policy: ${THIRD_PARTY_PULL_POLICY:-never}
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [retrieval]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__LOG_LEVEL: WARN
+      QDRANT__STORAGE__SNAPSHOTS_PATH: /qdrant/storage/snapshots
+      QDRANT_INIT_FILE_PATH: /qdrant/storage/.initialized
+    volumes: [qdrant:/qdrant/storage]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
 
   scheduler:
     <<: *backend
@@ -156,10 +217,13 @@ services:
 networks:
   # No route to other networks or to the internet.
   internal: { internal: true }
+  # The search services. The document worker, which opens untrusted files, is not on it.
+  retrieval: { internal: true }
   edge: {}
 
 volumes:
   data:
   postgres:
   redis:
+  qdrant:
   ollama-models:
