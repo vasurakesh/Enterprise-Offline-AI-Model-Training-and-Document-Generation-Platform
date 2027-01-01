@@ -18,7 +18,7 @@ for option in "$@"; do
   esac
 done
 
-export PLATFORM_VERSION="${PLATFORM_VERSION:-0.3.0}"
+export PLATFORM_VERSION="${PLATFORM_VERSION:-0.4.0}"
 ollama_version="${OLLAMA_VERSION:-0.40.26}"
 out=offline-bundle
 if [ -e "$out" ]; then

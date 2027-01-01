@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Enterprise Offline AI Platform API
-  version: 0.3.0
+  version: 0.4.0
 paths:
   /api/v1/audit-log/:
     get:
@@ -1947,6 +1947,499 @@ paths:
       responses:
         '202':
           description: No response body
+  /api/v1/style-check/:
+    post:
+      operationId: style_check_create
+      description: 'Compares a text with a writing style. No language model is used.
+        The body is {"text": "...", "profile": null, "whole": true, "original": null}.'
+      tags:
+      - style-check
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/style-profiles/:
+    get:
+      operationId: style_profiles_list
+      description: Writing styles. Everyone sees the approved ones of their area;
+        managers also see drafts.
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StyleProfile'
+          description: ''
+    post:
+      operationId: style_profiles_create
+      description: Writing styles. Everyone sees the approved ones of their area;
+        managers also see drafts.
+      tags:
+      - style-profiles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StyleProfileRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleProfile'
+          description: ''
+  /api/v1/style-profiles/{id}/:
+    get:
+      operationId: style_profiles_retrieve
+      description: Writing styles. Everyone sees the approved ones of their area;
+        managers also see drafts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleProfileDetail'
+          description: ''
+    patch:
+      operationId: style_profiles_partial_update
+      description: Writing styles. Everyone sees the approved ones of their area;
+        managers also see drafts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStyleProfileRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleProfile'
+          description: ''
+    delete:
+      operationId: style_profiles_destroy
+      description: Writing styles. Everyone sees the approved ones of their area;
+        managers also see drafts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/style-profiles/{id}/analyze/:
+    post:
+      operationId: style_profiles_analyze_create
+      description: Reads the documents in the background and writes the rules into
+        a draft.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleProfileDetail'
+          description: ''
+  /api/v1/style-profiles/{id}/documents/:
+    get:
+      operationId: style_profiles_documents_list
+      description: The documents that show this style. POST adds documents.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentList'
+          description: ''
+    post:
+      operationId: style_profiles_documents_create
+      description: The documents that show this style. POST adds documents.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentIdsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentList'
+          description: ''
+  /api/v1/style-profiles/{id}/documents/from-category/:
+    post:
+      operationId: style_profiles_documents_from_category_create
+      description: Adds every suitable document of the profile's category.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleProfileDetail'
+          description: ''
+  /api/v1/style-profiles/{id}/documents/remove/:
+    post:
+      operationId: style_profiles_documents_remove_create
+      description: Writing styles. Everyone sees the approved ones of their area;
+        managers also see drafts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentIdsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleProfileDetail'
+          description: ''
+  /api/v1/style-profiles/{id}/draft/:
+    post:
+      operationId: style_profiles_draft_create
+      description: The open draft, or a new one with the rules of the approved version.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleVersion'
+          description: ''
+  /api/v1/style-profiles/{id}/rules/:
+    post:
+      operationId: style_profiles_rules_create
+      description: Adds a rule to the open draft.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleRule'
+          description: ''
+  /api/v1/style-profiles/{id}/versions/:
+    get:
+      operationId: style_profiles_versions_list
+      description: Writing styles. Everyone sees the approved ones of their area;
+        managers also see drafts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StyleVersionSummary'
+          description: ''
+  /api/v1/style-profiles/{id}/versions/{number}/:
+    get:
+      operationId: style_profiles_versions_retrieve
+      description: Writing styles. Everyone sees the approved ones of their area;
+        managers also see drafts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      - in: path
+        name: number
+        schema:
+          type: integer
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleVersion'
+          description: ''
+    delete:
+      operationId: style_profiles_versions_destroy
+      description: Discards a draft.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      - in: path
+        name: number
+        schema:
+          type: integer
+        required: true
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/style-profiles/{id}/versions/{number}/approve/:
+    post:
+      operationId: style_profiles_versions_approve_create
+      description: Makes a draft, or an earlier version, the one that people write
+        with.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style profile.
+        required: true
+      - in: path
+        name: number
+        schema:
+          type: integer
+        required: true
+      tags:
+      - style-profiles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleVersion'
+          description: ''
+  /api/v1/style-profiles/suggestions/:
+    get:
+      operationId: style_profiles_suggestions_list
+      description: Document categories that have enough documents for a writing style,
+        but none yet.
+      tags:
+      - style-profiles
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategorySuggestion'
+          description: ''
+  /api/v1/style-rule-kinds/:
+    get:
+      operationId: style_rule_kinds_retrieve
+      description: Every kind of rule, and what it can say.
+      tags:
+      - style-rule-kinds
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/style-rules/{id}/:
+    patch:
+      operationId: style_rules_partial_update
+      description: Changes the rules of a draft.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style rule.
+        required: true
+      tags:
+      - style-rules
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRuleChangeRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StyleRule'
+          description: ''
+    delete:
+      operationId: style_rules_destroy
+      description: Changes the rules of a draft.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this style rule.
+        required: true
+      tags:
+      - style-rules
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/system/:
     get:
       operationId: system_retrieve
@@ -1970,6 +2463,131 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/terms/:
+    get:
+      operationId: terms_list
+      description: The approved terms of the organization and of departments.
+      tags:
+      - terms
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Term'
+          description: ''
+    post:
+      operationId: terms_create
+      description: The approved terms of the organization and of departments.
+      tags:
+      - terms
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Term'
+          description: ''
+  /api/v1/terms/{id}/:
+    get:
+      operationId: terms_retrieve
+      description: The approved terms of the organization and of departments.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this term.
+        required: true
+      tags:
+      - terms
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Term'
+          description: ''
+    patch:
+      operationId: terms_partial_update
+      description: The approved terms of the organization and of departments.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this term.
+        required: true
+      tags:
+      - terms
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTermRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Term'
+          description: ''
+    delete:
+      operationId: terms_destroy
+      description: The approved terms of the organization and of departments.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this term.
+        required: true
+      tags:
+      - terms
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/terms/suggestions/:
+    get:
+      operationId: terms_suggestions_list
+      description: Terms and abbreviations in the documents the user can open that
+        nobody has decided on.
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+      tags:
+      - terms
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Suggestion'
           description: ''
   /api/v1/uploads/:
     post:
@@ -2225,6 +2843,25 @@ components:
         * `tag` - tag
         * `reprocess` - reprocess
         * `delete` - delete
+    AnalysisEnum:
+      enum:
+      - idle
+      - queued
+      - running
+      - failed
+      type: string
+      description: |-
+        * `idle` - Idle
+        * `queued` - Queued
+        * `running` - Running
+        * `failed` - Failed
+    ApproveRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 300
     AuditLog:
       type: object
       properties:
@@ -2386,6 +3023,19 @@ components:
       required:
       - name
       - slug
+    CategorySuggestion:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        documents:
+          type: integer
+      required:
+      - documents
+      - id
+      - name
     ChangePasswordRequest:
       type: object
       properties:
@@ -2721,6 +3371,17 @@ components:
       required:
       - upload
       - visibility
+    DocumentIdsRequest:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            type: integer
+          maxItems: 500
+          minItems: 1
+      required:
+      - documents
     DocumentList:
       type: object
       properties:
@@ -3302,7 +3963,7 @@ components:
           readOnly: true
         origin:
           allOf:
-          - $ref: '#/components/schemas/OriginEnum'
+          - $ref: '#/components/schemas/ModelOriginEnum'
           readOnly: true
         parent:
           type: integer
@@ -3486,7 +4147,7 @@ components:
           readOnly: true
         origin:
           allOf:
-          - $ref: '#/components/schemas/OriginEnum'
+          - $ref: '#/components/schemas/ModelOriginEnum'
           readOnly: true
         parent:
           type: integer
@@ -3566,6 +4227,20 @@ components:
       - training_status
       - updated_at
       - version
+    ModelOriginEnum:
+      enum:
+      - discovered
+      - imported
+      - cloned
+      - customized
+      - fine_tuned
+      type: string
+      description: |-
+        * `discovered` - Found in Ollama
+        * `imported` - Imported
+        * `cloned` - Cloned
+        * `customized` - Customized
+        * `fine_tuned` - Fine-tuned
     ModelVersion:
       type: object
       properties:
@@ -3620,20 +4295,6 @@ components:
           maxLength: 300
       required:
       - upload
-    OriginEnum:
-      enum:
-      - discovered
-      - imported
-      - cloned
-      - customized
-      - fine_tuned
-      type: string
-      description: |-
-        * `discovered` - Found in Ollama
-        * `imported` - Imported
-        * `cloned` - Cloned
-        * `customized` - Customized
-        * `fine_tuned` - Fine-tuned
     Outline:
       type: object
       properties:
@@ -3931,6 +4592,59 @@ components:
           type: string
           maxLength: 2000
         details: {}
+    PatchedRuleChangeRequest:
+      type: object
+      properties:
+        value: {}
+        is_enabled:
+          type: boolean
+    PatchedStyleProfileRequest:
+      type: object
+      description: Checks for which department somebody may manage styles and terms.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        category:
+          type: integer
+          nullable: true
+        department:
+          type: integer
+          nullable: true
+        use_category:
+          type: boolean
+          writeOnly: true
+          default: false
+    PatchedTermRequest:
+      type: object
+      description: Checks for which department somebody may manage styles and terms.
+      properties:
+        term:
+          type: string
+          minLength: 1
+          maxLength: 120
+        abbreviation:
+          type: string
+          maxLength: 20
+        avoid:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+          maxItems: 20
+        note:
+          type: string
+          maxLength: 500
+        status:
+          $ref: '#/components/schemas/TermStatusEnum'
+        department:
+          type: integer
+          nullable: true
     PatchedUserRequest:
       type: object
       properties:
@@ -4011,6 +4725,15 @@ components:
       description: |-
         * `user` - User
         * `assistant` - Assistant
+    RuleCreateRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StyleRuleKindEnum'
+        value: {}
+      required:
+      - kind
+      - value
     SearchRequest:
       type: object
       description: Ids of things the user can't see simply match nothing.
@@ -4102,6 +4825,535 @@ components:
       - path
       - size
       - type
+    StyleProfile:
+      type: object
+      description: Checks for which department somebody may manage styles and terms.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        category:
+          type: integer
+          nullable: true
+        category_name:
+          type: string
+          readOnly: true
+        department:
+          type: integer
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+        approved:
+          type: integer
+          readOnly: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+        document_count:
+          type: integer
+          description: Of those the reader can open.
+          readOnly: true
+        draft:
+          type: integer
+          nullable: true
+          readOnly: true
+        can_edit:
+          type: boolean
+          readOnly: true
+        analysis:
+          allOf:
+          - $ref: '#/components/schemas/AnalysisEnum'
+          readOnly: true
+        analysis_progress:
+          type: integer
+          readOnly: true
+        analysis_error:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - analysis
+      - analysis_error
+      - analysis_progress
+      - approved
+      - approved_at
+      - can_edit
+      - category_name
+      - created_at
+      - department_name
+      - document_count
+      - draft
+      - id
+      - name
+      - updated_at
+    StyleProfileDetail:
+      type: object
+      description: Checks for which department somebody may manage styles and terms.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        category:
+          type: integer
+          nullable: true
+        category_name:
+          type: string
+          readOnly: true
+        department:
+          type: integer
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+        approved:
+          type: integer
+          readOnly: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+        document_count:
+          type: integer
+          description: Of those the reader can open.
+          readOnly: true
+        draft:
+          type: integer
+          nullable: true
+          readOnly: true
+        can_edit:
+          type: boolean
+          readOnly: true
+        analysis:
+          allOf:
+          - $ref: '#/components/schemas/AnalysisEnum'
+          readOnly: true
+        analysis_progress:
+          type: integer
+          readOnly: true
+        analysis_error:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        unassigned:
+          type: integer
+          description: Suitable documents of the category that are not part of the
+            profile yet.
+          readOnly: true
+        restricted:
+          type: integer
+          description: Documents that not everybody who uses the style can open. Their
+            wording can show in the rules.
+          readOnly: true
+      required:
+      - analysis
+      - analysis_error
+      - analysis_progress
+      - approved
+      - approved_at
+      - can_edit
+      - category_name
+      - created_at
+      - department_name
+      - document_count
+      - draft
+      - id
+      - name
+      - restricted
+      - unassigned
+      - updated_at
+    StyleProfileRequest:
+      type: object
+      description: Checks for which department somebody may manage styles and terms.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        category:
+          type: integer
+          nullable: true
+        department:
+          type: integer
+          nullable: true
+        use_category:
+          type: boolean
+          writeOnly: true
+          default: false
+      required:
+      - name
+    StyleRule:
+      type: object
+      description: Titles of the documents the reader can open, once for all rules.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/StyleRuleKindEnum'
+        label:
+          type: string
+          readOnly: true
+        group:
+          type: string
+          readOnly: true
+        value: {}
+        text:
+          type: string
+          readOnly: true
+        is_enabled:
+          type: boolean
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/StyleRuleOriginEnum'
+          readOnly: true
+        support:
+          type: integer
+          readOnly: true
+        measured:
+          type: integer
+          readOnly: true
+        examples:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+      required:
+      - examples
+      - group
+      - id
+      - kind
+      - label
+      - measured
+      - origin
+      - support
+      - text
+      - value
+    StyleRuleKindEnum:
+      enum:
+      - parts
+      - sections
+      - opening
+      - conclusion
+      - closing
+      - salutation
+      - sign_off
+      - summary_length
+      - recommendations
+      - length
+      - page_header
+      - page_footer
+      - person
+      - voice
+      - sentence_length
+      - paragraph_length
+      - contractions
+      - obligation
+      - spelling
+      - heading_case
+      - heading_numbering
+      - numbered_paragraphs
+      - lists
+      - tables
+      - table_columns
+      - table_caption
+      - dates
+      - currency
+      - digit_groups
+      - phrases
+      - vocabulary
+      - abbreviations
+      - explain_abbreviations
+      - custom
+      type: string
+      description: |-
+        * `parts` - Parts of the document
+        * `sections` - Sections
+        * `opening` - Opening words
+        * `conclusion` - Conclusion
+        * `closing` - Last sentence
+        * `salutation` - Salutation
+        * `sign_off` - Closing words
+        * `summary_length` - Length of the summary
+        * `recommendations` - Recommendations
+        * `length` - Length of the document
+        * `page_header` - Page header
+        * `page_footer` - Page footer
+        * `person` - Who is speaking
+        * `voice` - Active or passive
+        * `sentence_length` - Sentence length
+        * `paragraph_length` - Paragraph length
+        * `contractions` - Short forms
+        * `obligation` - Word for an obligation
+        * `spelling` - Spelling
+        * `heading_case` - Capitals in headings
+        * `heading_numbering` - Numbers of headings
+        * `numbered_paragraphs` - Numbers of paragraphs
+        * `lists` - Lists
+        * `tables` - Tables
+        * `table_columns` - Columns of tables
+        * `table_caption` - Table titles
+        * `dates` - Dates
+        * `currency` - Amounts of money
+        * `digit_groups` - Large numbers
+        * `phrases` - Standard phrases
+        * `vocabulary` - Usual terms
+        * `abbreviations` - Abbreviations
+        * `explain_abbreviations` - Explaining abbreviations
+        * `custom` - Own rule
+    StyleRuleOriginEnum:
+      enum:
+      - analysis
+      - person
+      type: string
+      description: |-
+        * `analysis` - Found in the documents
+        * `person` - Set by a person
+    StyleVersion:
+      type: object
+      description: Titles of the documents the reader can open, once for all rules.
+      properties:
+        profile:
+          type: integer
+          readOnly: true
+        profile_name:
+          type: string
+          readOnly: true
+        number:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StyleVersionStatusEnum'
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        approved_by:
+          type: string
+          readOnly: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/StyleRule'
+          readOnly: true
+        sources:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        figures:
+          readOnly: true
+        notices:
+          readOnly: true
+      required:
+      - approved_at
+      - approved_by
+      - created_at
+      - created_by
+      - figures
+      - note
+      - notices
+      - number
+      - profile
+      - profile_name
+      - rules
+      - sources
+      - status
+    StyleVersionStatusEnum:
+      enum:
+      - draft
+      - approved
+      - retired
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `approved` - Approved
+        * `retired` - Earlier version
+    StyleVersionSummary:
+      type: object
+      properties:
+        number:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StyleVersionStatusEnum'
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        rule_count:
+          type: integer
+          readOnly: true
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        approved_by:
+          type: string
+          readOnly: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - approved_at
+      - approved_by
+      - created_at
+      - created_by
+      - note
+      - number
+      - rule_count
+      - status
+    Suggestion:
+      type: object
+      properties:
+        term:
+          type: string
+        abbreviation:
+          type: string
+        avoid:
+          type: array
+          items:
+            type: string
+        documents:
+          type: integer
+        uses:
+          type: integer
+      required:
+      - abbreviation
+      - avoid
+      - documents
+      - term
+      - uses
+    Term:
+      type: object
+      description: Checks for which department somebody may manage styles and terms.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        term:
+          type: string
+          maxLength: 120
+        abbreviation:
+          type: string
+          maxLength: 20
+        avoid:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 20
+        note:
+          type: string
+          maxLength: 500
+        status:
+          $ref: '#/components/schemas/TermStatusEnum'
+        department:
+          type: integer
+          nullable: true
+        department_name:
+          type: string
+          readOnly: true
+        can_edit:
+          type: boolean
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - can_edit
+      - department_name
+      - id
+      - term
+      - updated_at
+    TermRequest:
+      type: object
+      description: Checks for which department somebody may manage styles and terms.
+      properties:
+        term:
+          type: string
+          minLength: 1
+          maxLength: 120
+        abbreviation:
+          type: string
+          maxLength: 20
+        avoid:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+          maxItems: 20
+        note:
+          type: string
+          maxLength: 500
+        status:
+          $ref: '#/components/schemas/TermStatusEnum'
+        department:
+          type: integer
+          nullable: true
+      required:
+      - term
+    TermStatusEnum:
+      enum:
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `approved` - Approved
+        * `rejected` - Not a term
     Upload:
       type: object
       properties:

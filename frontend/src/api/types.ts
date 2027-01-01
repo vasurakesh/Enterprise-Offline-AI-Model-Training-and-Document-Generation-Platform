@@ -29,6 +29,8 @@ export type Capability =
   | "documents.manage_all"
   | "knowledge.view"
   | "knowledge.manage"
+  | "styles.view"
+  | "styles.manage"
   | "users.manage"
   | "audit.view"
   | "system.view";

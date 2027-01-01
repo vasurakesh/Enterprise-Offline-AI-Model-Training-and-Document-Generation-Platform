@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "apps.documents",
     "apps.retrieval",
     "apps.chat",
+    "apps.styles",
     "apps.monitoring",
 ]
 
@@ -105,7 +106,7 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Enterprise Offline AI Platform API",
-    "VERSION": "0.3.0",
+    "VERSION": "0.4.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
@@ -116,6 +117,11 @@ SPECTACULAR_SETTINGS = {
         "MessageStatusEnum": "apps.chat.models.Message.Status",
         "EntityKindEnum": "apps.retrieval.models.GraphEntity.Kind",
         "IndexStatusEnum": "apps.retrieval.models.DocumentIndex.Status",
+        "StyleVersionStatusEnum": "apps.styles.models.StyleVersion.Status",
+        "StyleRuleKindEnum": "ai.style.rules.KIND_CHOICES",
+        "StyleRuleOriginEnum": "apps.styles.models.StyleRule.Origin",
+        "ModelOriginEnum": "apps.model_registry.models.LLMModel.Origin",
+        "TermStatusEnum": "apps.styles.models.Term.Status",
         "DocumentStatusEnum": "apps.documents.models.DocumentVersion.Status",
     },
 }
@@ -167,6 +173,8 @@ CELERY_TASK_ROUTES = {
     "model_registry.import": {"queue": "models"},
     "documents.process": {"queue": "documents"},
     "retrieval.*": {"queue": "index"},
+    # Reads stored text, like indexing, and must not delay the short tasks.
+    "styles.*": {"queue": "index"},
 }
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
@@ -185,6 +193,7 @@ CELERY_BEAT_SCHEDULE = {
     "document-housekeeping": {"task": "documents.housekeeping", "schedule": 600},
     "index-check": {"task": "retrieval.check", "schedule": 60, "options": {"expires": 60}},
     "index-housekeeping": {"task": "retrieval.housekeeping", "schedule": 3600, "options": {"expires": 3600}},
+    "style-check": {"task": "styles.check", "schedule": 60, "options": {"expires": 60}},
 }
 
 LOGGING = {

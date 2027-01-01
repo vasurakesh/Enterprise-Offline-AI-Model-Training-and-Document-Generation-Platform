@@ -33,6 +33,8 @@ flowchart LR
 | `backend/ai/retrieval` | Passages, BM25 weights, embedding and reranking service, Qdrant client, question planning, citation check |
 | `backend/apps/retrieval` | The index, search, and connections between documents |
 | `backend/apps/chat` | Conversations, the choice of sources, and the answer |
+| `backend/ai/style` | Measures how documents are written, derives rules, checks texts and facts, and words the instructions for the model |
+| `backend/apps/styles` | Writing styles with versions and approval, terminology, and writing in a style |
 | `backend/apps/documents` | Documents, versions, categories, knowledge bases, and in `access.py` who may see what |
 | `backend/apps/accounts` | Users, roles, permissions, departments, sign-in |
 | `backend/apps/audit` | The audit log |
@@ -141,6 +143,44 @@ what was missed: after an upgrade, a restart, a change of the embedding model, o
 **Quality was measured.** On the sample collection, the answer was among the sources for 22 of 22 questions with the
 English models, and for 20 of 22 with the multilingual ones. This collection is small, so test with your own documents.
 
+## Writing styles
+
+```mermaid
+flowchart LR
+  D[Documents of one kind] --> M[Measure each] --> R[Rules most of them follow] --> A[Draft: a person reviews and approves]
+  A --> W[Language model writes] --> C[Check rules, terms and facts] --> T[Text with a report]
+```
+
+**Rules are measured, not guessed by a language model.** A program measures each document: parts of a letter, sections,
+numbering, length of sentences, passive voice, date format, standard phrases and about 30 other things. What most
+documents share becomes a rule, with the number of documents behind it and places that show it. This takes seconds
+without a GPU, gives the same result every time, and can be checked by a person.
+
+**A rule is a kind and a value.** Its wording is made from these in `ai/style/rules.py`. So the same rule can be shown to
+people, given to the model and checked by a program, and two styles can be compared rule by rule. Free rules are possible too;
+the model gets them, but no program can check them.
+
+**Nobody writes with a style before a person approved it.** An analysis only changes a draft. An approved version
+never changes, and going back to an earlier one is one click. A new analysis keeps what a person set or turned off.
+
+**The model is trusted with the wording only.** After writing, the text is measured like a document and compared with the
+rules. Numbers, dates, document numbers and names are compared with the original text, so a lost or invented figure is
+always shown. A sentence that got another meaning is not, and the page says so.
+
+**An example shows the layout, without its content.** When a complete document is written, the model sees the start of a
+typical one that the user may open. Dates, numbers and the people it was written to and by are replaced by
+placeholders first, because small models copy them into the new text.
+
+**Styles don't widen access.** An approved style serves its department or the whole organization. The documents behind it
+keep their own access: titles and example sentences are shown only to people who can open them. Private documents can't be
+used. Standard phrases can still come from restricted documents, so the person who approves is told.
+
+**Terms are decided by people.** Suggestions are counted for each person from the documents that person can open. Spellings
+that differ ("flow meter", "flow-meter") are brought together, because these need a decision most.
+
+**Style and knowledge stay apart.** Writing in a style uses no facts from the documents. Answers with sources are the work of
+the chat, and documents that combine both come with phase 7. Approved texts can become training data in phase 5.
+
 ## Left out on purpose
 
 - **Apache Tika, Unstructured and Pandas**: PyMuPDF, python-docx, openpyxl, python-pptx and LibreOffice cover every
@@ -159,6 +199,13 @@ English models, and for 20 of 22 with the multilingual ones. This collection is 
   is `{"prompt": "...", "system_prompt": "...", "parameters": {}}`; only model administrators may send the last two.
 - `POST /api/v1/conversations/{id}/ask/` streams JSON lines too. Its body is `{"content": "...", "mode": "documents",
   "thorough": false, "model": null, "knowledge_bases": [], "documents": []}`; the last line holds the checked answer.
+- `POST /api/v1/write/` streams JSON lines as well. Its body is `{"mode": "rewrite", "text": "...", "profile": null,
+  "whole": true, "wish": "", "model": null, "original": null}`; the last line holds the text and its report.
+- Rules about grammar (passive voice, contractions, obligation words, spelling, standard phrases) are made for English.
+  Structure, numbering, lengths and formats are measured in every language.
+- The newest 100 documents of a style are read, and the first 4,000 blocks of each.
+- A long text is rewritten in parts that don't know each other. A very small model (1.5B) gets the layout right but can change
+  the meaning of a sentence, so its texts need careful reading.
 - Only the version in use of a document can be searched.
 - A summary of a document that is longer than the model's context uses parts at even distances, and says so.
 - The rules for the kind of question, names and abbreviations are made for English. Other languages are searched by

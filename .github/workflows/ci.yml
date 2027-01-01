@@ -49,10 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t offline-ai-platform/backend:0.3.0 backend
-      - run: docker build -t offline-ai-platform/documents:0.3.0 --target documents backend
-      - run: docker build -t offline-ai-platform/ai:0.3.0 --target ai backend
-      - run: docker build -t offline-ai-platform/web:0.3.0 -f deploy/nginx/Dockerfile .
-      - run: docker run --rm --user root -v "$PWD:/out" offline-ai-platform/backend:0.3.0 python scripts/init_env.py --ollama bundled
+      - run: docker build -t offline-ai-platform/backend:0.4.0 backend
+      - run: docker build -t offline-ai-platform/documents:0.4.0 --target documents backend
+      - run: docker build -t offline-ai-platform/ai:0.4.0 --target ai backend
+      - run: docker build -t offline-ai-platform/web:0.4.0 -f deploy/nginx/Dockerfile .
+      - run: docker run --rm --user root -v "$PWD:/out" offline-ai-platform/backend:0.4.0 python scripts/init_env.py --ollama bundled
       - run: sudo chmod 644 .env && THIRD_PARTY_PULL_POLICY=missing docker compose up -d --wait --wait-timeout 240 web document-worker index-worker ai-service qdrant
       - run: curl --fail http://localhost:8080/api/v1/health/live/

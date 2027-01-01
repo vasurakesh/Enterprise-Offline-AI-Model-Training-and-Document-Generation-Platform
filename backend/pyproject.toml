@@ -1,6 +1,6 @@
 [project]
 name = "eap-backend"
-version = "0.3.0"
+version = "0.4.0"
 description = "Django API for the offline AI training and document generation platform"
 requires-python = ">=3.12"
 dependencies = [
@@ -60,6 +60,14 @@ ignore = ["DJ001", "S603"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
 "tests/samples.py" = ["S", "E501"]
+"tests/style_samples.py" = ["S", "E501", "C408"]
+"tests/test_styles.py" = ["S", "E501"]
+"tests/test_style_rules.py" = ["S", "E501"]
+# Word lists, patterns and sentences that are easier to read in one line.
+"ai/style/rules.py" = ["E501"]
+"ai/style/terms.py" = ["E501"]
+"ai/style/measure.py" = ["E501"]
+"ai/style/prompts.py" = ["E501"]
 "tests/test_extraction.py" = ["S", "E501"]
 "tests/test_retrieval.py" = ["S", "E501"]
 "tests/test_chat.py" = ["S", "E501"]

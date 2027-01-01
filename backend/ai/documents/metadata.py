@@ -22,8 +22,8 @@ _DATES = [
 ]
 
 
-def find_date(text: str) -> str | None:
-    """The first valid date in the text, as YYYY-MM-DD."""
+def find_dates(text: str) -> list[tuple[int, int, str]]:
+    """Every valid date in the text: where it starts and ends, and the date as YYYY-MM-DD."""
     found = []
     for pattern in _DATES:
         for match in pattern.finditer(text):
@@ -32,10 +32,17 @@ def find_date(text: str) -> str | None:
                 int(parts["number"]) if parts.get("number") else _MONTHS.index(parts["month"][:3].lower()) + 1
             )
             try:
-                found.append((match.start(), date(int(parts["year"]), month, int(parts["day"])).isoformat()))
+                day = date(int(parts["year"]), month, int(parts["day"])).isoformat()
             except ValueError:
                 continue
-    return min(found)[1] if found else None
+            found.append((match.start(), match.end(), day))
+    return sorted(found)
+
+
+def find_date(text: str) -> str | None:
+    """The first valid date in the text, as YYYY-MM-DD."""
+    found = find_dates(text)
+    return found[0][2] if found else None
 
 
 def find_details(blocks: list[Block]) -> dict[str, str]:

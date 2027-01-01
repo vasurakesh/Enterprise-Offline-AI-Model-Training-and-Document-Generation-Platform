@@ -3,8 +3,11 @@
 import re
 
 # "2.1 Scope", "3) Method", "IV. Results", "Annexure A"
+# A line such as "15 May 2026" begins with a date, not with a number for it.
+_DATE = r"\d{1,2}\s+(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+\d{4}\b"
 NUMBER = re.compile(
-    r"^(?P<marker>\d{1,3}(?:\.\d{1,3}){0,5}[.)]?|[IVXL]{1,6}[.)]|\([a-z0-9]{1,4}\)|[a-zA-Z][.)])\s+(?=\S)"
+    rf"^(?!{_DATE})"
+    r"(?P<marker>\d{1,3}(?:\.\d{1,3}){0,5}[.)]?|[IVXL]{1,6}[.)]|\([a-z0-9]{1,4}\)|[a-zA-Z][.)])\s+(?=\S)"
 )
 BULLET = re.compile(r"^(?P<marker>[•‣▪●○◦■□➢➤✓*–—-])\s+(?=\S)")
 
